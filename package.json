@@ -1,0 +1,22 @@
+{
+  "name": "abastos_soft",
+  "version": "1.0.0",
+  "description": "Sistema de software para la gestión y administración de una bodega de la **Central de Abastos de Iztapalapa**.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --env-file=.env src/server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hipnos0-0/Abastos-Soft.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Hipnos0-0/Abastos-Soft/issues"
+  },
+  "homepage": "https://github.com/Hipnos0-0/Abastos-Soft#readme"
+}
