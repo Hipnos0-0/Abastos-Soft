@@ -33,36 +33,50 @@ El proyecto busca digitalizar las operaciones diarias de una bodega de la Centra
 
 ```bash
 npm install
-cp .env.example .env
+cp  .env
 npm start
 ```
-
-El servidor arranca en `http://localhost:3000` usando las variables definidas en `.env` (cargadas de forma nativa con `--env-file`, sin `dotenv`).
 
 ## Estructura del proyecto
 
 src/
-├── server.js # Arranque del servidor HTTP
+├── server.js # Arranque del servidor: cluster + graceful shutdown
 ├── router.js # Enrutador manual (sin frameworks)
 ├── middlewares/
 │ └── logger.js # Logging de cada request
 ├── routes/
-│ └── ventas.routes.js # Controladores de la entidad Venta
+│ ├── ventas.routes.js # CRUD de Venta + importación CSV
+│ └── reportes.routes.js # Exportación de reportes vía Streams
 └── utils/
-└── parseBody.js # Parseo del body vía streams
+├── parseBody.js # Parseo del body vía streams
+└── csvTransform.js # Transform stream: objetos → CSV
+
 
 ## Endpoints disponibles
 
-| Método | Ruta                   | Descripción                          |
-|--------|------------------------|---------------------------------------|
-| GET    | `/health`              | Estado del servidor                   |
-| GET    | `/ventas`              | Lista todas las ventas                |
-| POST   | `/ventas`              | Crea una nueva venta                  |
-| GET    | `/ventas/:id`          | Obtiene una venta por id              |
-| PUT    | `/ventas/:id`          | Actualiza una venta                   |
-| DELETE | `/ventas/:id`          | Elimina una venta                     |
-| GET    | `/venta-async`         | Demo: I/O asíncrono no bloqueante      |
-| GET    | `/venta-bloqueante`    | Demo: cálculo bloqueante en el hilo    |
+| Método | Ruta                     | Descripción                              |
+|--------|--------------------------|--------------------------------------------|
+| GET    | `/health`                | Estado del servidor                        |
+| GET    | `/ventas`                | Lista todas las ventas                     |
+| POST   | `/ventas`                | Crea una nueva venta                       |
+| GET    | `/ventas/:id`            | Obtiene una venta por id                   |
+| PUT    | `/ventas/:id`            | Actualiza una venta                        |
+| DELETE | `/ventas/:id`            | Elimina una venta                          |
+| POST   | `/ventas/importar`       | Importa ventas desde un CSV (vía Streams)  |
+| GET    | `/reportes/ventas/csv`   | Exporta reporte de ventas en CSV (Streams) |
+| GET    | `/venta-async`           | Demo: I/O asíncrono no bloqueante          |
+| GET    | `/venta-bloqueante`      | Demo: cálculo bloqueante en el hilo        |
+
+## Rendimiento
+
+Prueba de carga con Autocannon (50 conexiones concurrentes, 10s):
+
+- **~16,300 req/seg** promedio
+- Latencia promedio: **2.73 ms** — máxima: 35 ms
+
+```bash
+autocannon -c 50 -d 10 http://localhost:3000/ventas
+```
 
 ## Estado del proyecto
 
@@ -70,3 +84,4 @@ Proyecto en desarrollo — en curso de la materia **Desarrollo Backend de Aplica
 
 - [x] Semana 1 — `v1.0.0-http-core`: servidor HTTP nativo, Event Loop, variables de entorno
 - [x] Semana 2 — `v1.1.0-native-routing`: enrutador manual, CRUD de ventas, códigos de estado semánticos
+- [x] Semana 3 — `v1.2.0-streams-buffers-cluster`: Streams (import/export CSV), cluster multi-core, graceful shutdown, prueba de carga
