@@ -1,29 +1,72 @@
-# Bodega de la Central de Abastos de Iztapalapa
-
-## Descripción
+# Abastos Soft
 
 Sistema de software para la gestión y administración de una bodega de la **Central de Abastos de Iztapalapa**.
 
-El proyecto busca facilitar el control de las operaciones de la bodega, permitiendo administrar la información relacionada con sus productos, inventario y procesos internos.
+## Descripción
 
-## Cómo correrlo
+El proyecto busca digitalizar las operaciones diarias de una bodega de la Central de Abastos: venta de cajas de fruta y verdura, control de crédito de clientes, liquidación de viajes y generación de reportes.
 
-### Requisitos
+### Funcionalidades objetivo
 
-* Node.js
-* npm
-* Archivo `.env` configurado
+- Cálculo de venta del cliente
+- Generación de hojas de liquidación de viajes
+- Control de límite de crédito (bloqueo por fechas/plazo)
+- Dashboards de información
+- Generación de reportes
 
-### Ejecución
+### Entidades principales
 
-Desde la carpeta raíz del proyecto, ejecutar:
+- **Cliente**
+- **Producto** (cajas de fruta/verdura, arpías, etc.)
+- **Venta**
+- **Viaje**
+- **HojaLiquidacion**
+- **LimiteCredito**
+
+## Requisitos
+
+- Node.js v20 o superior
+- npm
+- Archivo `.env` configurado (ver `.env.example`)
+
+## Instalación y ejecución
 
 ```bash
-node --env-file=.env src/server.js
+npm install
+cp .env.example .env
+npm start
 ```
 
-El servidor se iniciará utilizando las variables de entorno definidas en el archivo `.env`.
+El servidor arranca en `http://localhost:3000` usando las variables definidas en `.env` (cargadas de forma nativa con `--env-file`, sin `dotenv`).
+
+## Estructura del proyecto
+
+src/
+├── server.js # Arranque del servidor HTTP
+├── router.js # Enrutador manual (sin frameworks)
+├── middlewares/
+│ └── logger.js # Logging de cada request
+├── routes/
+│ └── ventas.routes.js # Controladores de la entidad Venta
+└── utils/
+└── parseBody.js # Parseo del body vía streams
+
+## Endpoints disponibles
+
+| Método | Ruta                   | Descripción                          |
+|--------|------------------------|---------------------------------------|
+| GET    | `/health`              | Estado del servidor                   |
+| GET    | `/ventas`              | Lista todas las ventas                |
+| POST   | `/ventas`              | Crea una nueva venta                  |
+| GET    | `/ventas/:id`          | Obtiene una venta por id              |
+| PUT    | `/ventas/:id`          | Actualiza una venta                   |
+| DELETE | `/ventas/:id`          | Elimina una venta                     |
+| GET    | `/venta-async`         | Demo: I/O asíncrono no bloqueante      |
+| GET    | `/venta-bloqueante`    | Demo: cálculo bloqueante en el hilo    |
 
 ## Estado del proyecto
 
-Proyecto en desarrollo.
+Proyecto en desarrollo — en curso de la materia **Desarrollo Backend de Aplicaciones** (7.º semestre, UAS).
+
+- [x] Semana 1 — `v1.0.0-http-core`: servidor HTTP nativo, Event Loop, variables de entorno
+- [x] Semana 2 — `v1.1.0-native-routing`: enrutador manual, CRUD de ventas, códigos de estado semánticos
