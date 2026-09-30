@@ -23,6 +23,11 @@ El proyecto busca digitalizar las operaciones diarias de una bodega de la Centra
 - **HojaLiquidacion**
 - **LimiteCredito**
 
+## Stack técnico
+
+- **TypeScript** (modo estricto) sobre Node.js nativo, sin frameworks (aún)
+- `tsx` para desarrollo, `tsc` para build de producción
+
 ## Requisitos
 
 - Node.js v20 o superior
@@ -34,22 +39,32 @@ El proyecto busca digitalizar las operaciones diarias de una bodega de la Centra
 ```bash
 npm install
 cp  .env
+
+# Desarrollo (recarga automática, corre directo el .ts)
+npm run dev
+
+# Producción (compila a dist/ y corre el JS compilado)
+npm run build
 npm start
 ```
 
 ## Estructura del proyecto
 
 src/
-├── server.js # Arranque del servidor: cluster + graceful shutdown
-├── router.js # Enrutador manual (sin frameworks)
+├── server.ts # Arranque del servidor: cluster + graceful shutdown
+├── router.ts # Enrutador manual (sin frameworks)
+├── types/
+│ └── venta.types.ts # Interfaces, types y enums del dominio
 ├── middlewares/
-│ └── logger.js # Logging de cada request
+│ └── logger.ts # Logging de cada request
 ├── routes/
-│ ├── ventas.routes.js # CRUD de Venta + importación CSV
-│ └── reportes.routes.js # Exportación de reportes vía Streams
+│ ├── ventas.routes.ts # CRUD de Venta + importación CSV
+│ └── reportes.routes.ts # Exportación de reportes vía Streams
 └── utils/
-├── parseBody.js # Parseo del body vía streams
-└── csvTransform.js # Transform stream: objetos → CSV
+├── parseBody.ts # Parseo del body vía streams
+└── csvTransform.ts # Transform stream: objetos → CSV
+
+dist/ # Salida compilada
 
 
 ## Endpoints disponibles
@@ -85,3 +100,5 @@ Proyecto en desarrollo — en curso de la materia **Desarrollo Backend de Aplica
 - [x] Semana 1 — `v1.0.0-http-core`: servidor HTTP nativo, Event Loop, variables de entorno
 - [x] Semana 2 — `v1.1.0-native-routing`: enrutador manual, CRUD de ventas, códigos de estado semánticos
 - [x] Semana 3 — `v1.2.0-streams-buffers-cluster`: Streams (import/export CSV), cluster multi-core, graceful shutdown, prueba de carga
+- [x] Semana 4 — `v1.3.0-typescript-strict`: migración completa a TypeScript estricto, tipado del dominio
+

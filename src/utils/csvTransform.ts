@@ -1,11 +1,12 @@
-const { Transform } = require('node:stream');
+import { Transform, type TransformCallback } from 'node:stream';
+import type { Venta } from '../types/venta.types';
 
-function csvTransform() {
+export function csvTransform(): Transform {
   let headerEnviado = false;
 
   return new Transform({
-    objectMode: true, 
-    transform(venta, encoding, callback) {
+    objectMode: true,
+    transform(venta: Venta, _encoding: BufferEncoding, callback: TransformCallback) {
       let salida = '';
 
       if (!headerEnviado) {
@@ -14,10 +15,7 @@ function csvTransform() {
       }
       salida += Object.values(venta).join(',') + '\n';
 
-
       callback(null, Buffer.from(salida, 'utf-8'));
     },
   });
 }
-
-module.exports = { csvTransform };

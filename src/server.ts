@@ -1,9 +1,9 @@
-const cluster = require('node:cluster');
-const os = require('node:os');
-const http = require('node:http');
-const { router } = require('./router');
+import cluster from 'node:cluster';
+import os from 'node:os';
+import http from 'node:http';
+import { router } from './router';
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT ?? 3000;
 
 if (cluster.isPrimary) {
   const numCPUs = os.cpus().length;
@@ -22,13 +22,13 @@ if (cluster.isPrimary) {
     console.log(`Worker ${process.pid} escuchando en http://localhost:${PORT}`);
   });
 
-  function apagarOrdenadamente(señal) {
+  function apagarOrdenadamente(señal: string): void {
     console.log(`Worker ${process.pid} recibió ${señal}. Cerrando conexiones en curso...`);
     server.close(() => {
       console.log(`Worker ${process.pid} cerrado correctamente.`);
       process.exit(0);
     });
-    setTimeout(() => process.exit(1), 10000).unref(); // por si algo se cuelga
+    setTimeout(() => process.exit(1), 10000).unref();
   }
 
   process.on('SIGINT', () => apagarOrdenadamente('SIGINT'));

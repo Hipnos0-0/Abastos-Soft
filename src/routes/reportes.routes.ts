@@ -1,9 +1,10 @@
-const { Readable } = require('node:stream');
-const { pipeline } = require('node:stream/promises');
-const { csvTransform } = require('../utils/csvTransform');
+import type { ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { csvTransform } from '../utils/csvTransform';
+import type { Venta } from '../types/venta.types';
 
-// Generador de datos grande a propósito, para forzar backpressure real
-function* generarVentasSimuladas(cantidad) {
+function* generarVentasSimuladas(cantidad: number): Generator<Venta> {
   const productos = ['Caja de jitomate', 'Caja de cebolla', 'Arpía de cebolla', 'Caja de papa', 'Caja de limón'];
   const clientes = ['Frutas El Sol', 'Verduras La Central', 'Abarrotes Don Beto', 'Mercado Iztapalapa'];
   for (let i = 1; i <= cantidad; i++) {
@@ -17,7 +18,7 @@ function* generarVentasSimuladas(cantidad) {
   }
 }
 
-async function exportarVentasCsv(req, res) {
+export async function exportarVentasCsv(_req: unknown, res: ServerResponse): Promise<void> {
   res.writeHead(200, {
     'Content-Type': 'text/csv',
     'Content-Disposition': 'attachment; filename="reporte-ventas.csv"',
@@ -29,10 +30,8 @@ async function exportarVentasCsv(req, res) {
     await pipeline(origen, csvTransform(), res);
     console.log('Reporte CSV generado y enviado completo.');
   } catch (err) {
-    console.error('Error en el pipeline de streams:', err.message);
+    console.error('Error en el pipeline de streams:', (err as Error).message);
     if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Error generando el reporte' }));
   }
 }
-
-module.exports = { exportarVentasCsv };
