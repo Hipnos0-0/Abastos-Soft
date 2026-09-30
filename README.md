@@ -16,7 +16,7 @@ El proyecto busca digitalizar las operaciones diarias de una bodega de la Centra
 
 ### Entidades principales
 
-- **Cliente**
+- **Cliente** — con lógica de crédito (límite + plazo renovable)
 - **Producto** (cajas de fruta/verdura, arpías, etc.)
 - **Venta**
 - **Viaje**
@@ -26,6 +26,7 @@ El proyecto busca digitalizar las operaciones diarias de una bodega de la Centra
 ## Stack técnico
 
 - **TypeScript** (modo estricto) sobre Node.js nativo, sin frameworks (aún)
+- **Clean Architecture**: dominio (entidades ricas + Value Objects) separado de infraestructura y HTTP
 - `tsx` para desarrollo, `tsc` para build de producción
 
 ## Requisitos
@@ -48,39 +49,62 @@ npm run build
 npm start
 ```
 
-## Estructura del proyecto
+El servidor arranca en `http://localhost:3000` en modo **cluster**, levantando un worker por cada núcleo de CPU disponible, con reinicio automático de workers caídos y apagado ordenado (graceful shutdown) ante `SIGINT`/`SIGTERM`.
+
+## Arquitectura
 
 src/
+├── domain/ # Reglas de negocio puras
+│ ├── entities/
+│ │ ├── Venta.ts # Entidad rica: calcula su propio total
+│ │ └── Cliente.ts # Entidad rica: decide si puede comprar (crédito + plazo)
+│ ├── value-objects/
+│ │ ├── Dinero.ts # Monto inmutable, se autovalida
+│ │ └── PeriodoCredito.ts # Plazo de pago renovable
+│ └── repositories/
+│ ├── IVentaRepository.ts # Contrato, sin implementación
+│ └── IClienteRepository.ts
+├── application/
+│ └── use-cases/ # Orquestan el dominio
+│ ├── CrearVenta.ts # Valida crédito del cliente antes de vender
+│ ├── ListarVentas.ts
+│ ├── ActualizarVenta.ts
+│ ├── EliminarVenta.ts
+│ └── RegistrarCliente.ts
+├── infrastructure/
+│ └── repositories/ # Única capa que sabe que los datos viven en memoria (por ahora)
+│ ├── VentaRepositoryMemoria.ts
+│ └── ClienteRepositoryMemoria.ts
+├── composition.ts # Composition Root: conecta dominio + infraestructura
 ├── server.ts # Arranque del servidor: cluster + graceful shutdown
 ├── router.ts # Enrutador manual (sin frameworks)
-├── types/
-│ └── venta.types.ts # Interfaces, types y enums del dominio
 ├── middlewares/
-│ └── logger.ts # Logging de cada request
+│ └── logger.ts
 ├── routes/
-│ ├── ventas.routes.ts # CRUD de Venta + importación CSV
-│ └── reportes.routes.ts # Exportación de reportes vía Streams
+│ ├── ventas.routes.ts
+│ ├── clientes.routes.ts
+│ └── reportes.routes.ts
 └── utils/
-├── parseBody.ts # Parseo del body vía streams
-└── csvTransform.ts # Transform stream: objetos → CSV
-
-dist/ # Salida compilada
-
+├── parseBody.ts
+└── csvTransform.ts
 
 ## Endpoints disponibles
 
-| Método | Ruta                     | Descripción                              |
-|--------|--------------------------|--------------------------------------------|
-| GET    | `/health`                | Estado del servidor                        |
-| GET    | `/ventas`                | Lista todas las ventas                     |
-| POST   | `/ventas`                | Crea una nueva venta                       |
-| GET    | `/ventas/:id`            | Obtiene una venta por id                   |
-| PUT    | `/ventas/:id`            | Actualiza una venta                        |
-| DELETE | `/ventas/:id`            | Elimina una venta                          |
-| POST   | `/ventas/importar`       | Importa ventas desde un CSV (vía Streams)  |
-| GET    | `/reportes/ventas/csv`   | Exporta reporte de ventas en CSV (Streams) |
-| GET    | `/venta-async`           | Demo: I/O asíncrono no bloqueante          |
-| GET    | `/venta-bloqueante`      | Demo: cálculo bloqueante en el hilo        |
+| Método | Ruta                       | Descripción                                         |
+|--------|----------------------------|-------------------------------------------------------|
+| GET    | `/health`                  | Estado del servidor                                    |
+| GET    | `/ventas`                  | Lista todas las ventas                                 |
+| POST   | `/ventas`                  | Crea una venta (valida crédito del cliente)             |
+| GET    | `/ventas/:id`               | Obtiene una venta por id                                |
+| PUT    | `/ventas/:id`               | Actualiza una venta                                     |
+| DELETE | `/ventas/:id`               | Elimina una venta                                       |
+| POST   | `/ventas/importar`          | Importa ventas desde un CSV (vía Streams)               |
+| POST   | `/clientes`                 | Registra un cliente con su límite de crédito y plazo     |
+| GET    | `/clientes/:id`              | Consulta el estado de crédito de un cliente              |
+| POST   | `/clientes/:id/liquidar`     | Liquida el saldo del cliente y renueva su plazo           |
+| GET    | `/reportes/ventas/csv`      | Exporta reporte de ventas en CSV (Streams)               |
+| GET    | `/venta-async`              | Demo: I/O asíncrono no bloqueante                        |
+| GET    | `/venta-bloqueante`         | Demo: cálculo bloqueante en el hilo                      |
 
 ## Rendimiento
 
@@ -101,4 +125,4 @@ Proyecto en desarrollo — en curso de la materia **Desarrollo Backend de Aplica
 - [x] Semana 2 — `v1.1.0-native-routing`: enrutador manual, CRUD de ventas, códigos de estado semánticos
 - [x] Semana 3 — `v1.2.0-streams-buffers-cluster`: Streams (import/export CSV), cluster multi-core, graceful shutdown, prueba de carga
 - [x] Semana 4 — `v1.3.0-typescript-strict`: migración completa a TypeScript estricto, tipado del dominio
-
+- [x] Semana 5 — `v1.4.0-clean-arch-domain`: Clean Architecture — entidades ricas, Value Objects, repositorios, casos de uso, bloqueo de crédito por plazo

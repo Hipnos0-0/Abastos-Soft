@@ -2,80 +2,82 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { Transform, type TransformCallback } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { parseBody } from '../utils/parseBody';
-import type { Venta, NuevaVentaInput, ActualizarVentaInput } from '../types/venta.types';
+import {
+  crearVentaUseCase,
+  listarVentasUseCase,
+  actualizarVentaUseCase,
+  eliminarVentaUseCase,
+  ventaRepository,
+} from '../composition';
 
+interface NuevaVentaInput {
+  clienteId: number;
+  producto: string;
+  cantidad: number;
+  precioUnitario: number;
+}
 
-let ventas: Venta[] = [
-  { id: 1, cliente: 'Frutas El Sol', producto: 'Caja de jitomate', cantidad: 20, total: 1200 },
-];
+function enviarError(res: ServerResponse, codigo: number, mensaje: string): void {
+  res.writeHead(codigo, { 'Content-Type': 'application/json' });
+  res.end(JSON.stringify({ error: mensaje }));
+}
 
-export function listarVentas(_req: IncomingMessage, res: ServerResponse): void {
+export async function listarVentas(_req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const ventas = await listarVentasUseCase.ejecutar();
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(ventas));
+  res.end(JSON.stringify(ventas.map((v) => v.toJSON())));
 }
 
-export function obtenerVenta(_req: IncomingMessage, res: ServerResponse, id: string): void {
-  const venta = ventas.find((v) => v.id === Number(id));
-  if (!venta) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Venta no encontrada' }));
-    return;
-  }
+export async function obtenerVenta(_req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
+  const venta = await ventaRepository.buscarPorId(Number(id));
+  if (!venta) return enviarError(res, 404, 'Venta no encontrada');
   res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(venta));
+  res.end(JSON.stringify(venta.toJSON()));
 }
 
-export async function crearVenta(_req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const body = await parseBody<NuevaVentaInput>(_req);
+export async function crearVenta(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await parseBody<NuevaVentaInput>(req);
 
-  if (!body.cliente || !body.producto || !body.cantidad) {
-    res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Faltan campos: cliente, producto, cantidad' }));
-    return;
+  if (!body.clienteId || !body.producto || !body.cantidad) {
+    return enviarError(res, 400, 'Faltan campos: clienteId, producto, cantidad');
   }
 
-  const nuevaVenta: Venta = {
-    id: ventas.length + 1,
-    cliente: body.cliente,
-    producto: body.producto,
-    cantidad: body.cantidad,
-    total: body.cantidad * (body.precioUnitario ?? 0),
-  };
-  ventas.push(nuevaVenta);
-
-  res.writeHead(201, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(nuevaVenta));
+  try {
+    const venta = await crearVentaUseCase.ejecutar({
+      clienteId: body.clienteId,
+      producto: body.producto,
+      cantidad: body.cantidad,
+      precioUnitario: body.precioUnitario ?? 0,
+    });
+    res.writeHead(201, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(venta.toJSON()));
+  } catch (err) {
+    enviarError(res, 400, (err as Error).message);
+  }
 }
 
-export async function actualizarVenta(_req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
-  const venta = ventas.find((v) => v.id === Number(id));
-  if (!venta) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Venta no encontrada' }));
-    return;
+export async function actualizarVenta(req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
+  const body = await parseBody<Partial<NuevaVentaInput>>(req);
+  try {
+    const venta = await actualizarVentaUseCase.ejecutar(Number(id), body);
+    if (!venta) return enviarError(res, 404, 'Venta no encontrada');
+    res.writeHead(200, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(venta.toJSON()));
+  } catch (err) {
+    enviarError(res, 400, (err as Error).message);
   }
-  const body = await parseBody<ActualizarVentaInput>(_req);
-  Object.assign(venta, body);
-
-  res.writeHead(200, { 'Content-Type': 'application/json' });
-  res.end(JSON.stringify(venta));
 }
 
-export function eliminarVenta(_req: IncomingMessage, res: ServerResponse, id: string): void {
-  const index = ventas.findIndex((v) => v.id === Number(id));
-  if (index === -1) {
-    res.writeHead(404, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'Venta no encontrada' }));
-    return;
-  }
-  ventas.splice(index, 1);
+export async function eliminarVenta(_req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
+  const eliminada = await eliminarVentaUseCase.ejecutar(Number(id));
+  if (!eliminada) return enviarError(res, 404, 'Venta no encontrada');
   res.writeHead(200, { 'Content-Type': 'application/json' });
   res.end(JSON.stringify({ mensaje: 'Venta eliminada' }));
 }
 
-// Fila cruda tal como sale del parser de CSV (todo string, sin validar aún)
+
 interface FilaCsvVenta {
-  cliente?: string;
+  clienteId?: string;
   producto?: string;
   cantidad?: string;
   precioUnitario?: string;
@@ -122,34 +124,37 @@ function parseCsvLineTransform(): Transform {
 }
 
 export async function importarVentasCsv(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const nuevasVentas: FilaCsvVenta[] = [];
+  const filas: FilaCsvVenta[] = [];
 
-const acumulador = new Transform({
-  objectMode: true,
-  transform(objeto: FilaCsvVenta, _encoding: BufferEncoding, callback: TransformCallback) {
-    nuevasVentas.push(objeto);
-    callback();
-  },
-});
+  const acumulador = new Transform({
+    objectMode: true,
+    transform(objeto: FilaCsvVenta, _encoding: BufferEncoding, callback: TransformCallback) {
+      filas.push(objeto);
+      callback();
+    },
+  });
 
   try {
     await pipeline(req, parseCsvLineTransform(), acumulador);
 
-    nuevasVentas.forEach((v) => {
-      ventas.push({
-        id: ventas.length + 1,
-        cliente: v.cliente ?? '',
-        producto: v.producto ?? '',
-        cantidad: Number(v.cantidad ?? 0),
-        total: Number(v.cantidad ?? 0) * Number(v.precioUnitario ?? 0),
-      });
+let importadas = 0;
+for (const fila of filas) {
+  try {
+    await crearVentaUseCase.ejecutar({
+      clienteId: Number(fila.clienteId ?? 0),
+      producto: fila.producto ?? '',
+      cantidad: Number(fila.cantidad ?? 0),
+      precioUnitario: Number(fila.precioUnitario ?? 0),
     });
+    importadas++;
+  } catch {
+    // fila inválida (cliente inexistente, crédito insuficiente, o viola alguna regla de la entidad) se ignora y se sigue con las demás
+  }
+}
 
     res.writeHead(201, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ mensaje: `${nuevasVentas.length} ventas importadas` }));
+    res.end(JSON.stringify({ mensaje: `${importadas} de ${filas.length} ventas importadas` }));
   } catch (err) {
-    console.error('Error importando CSV:', (err as Error).message);
-    res.writeHead(400, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ error: 'CSV inválido' }));
+    enviarError(res, 400, `CSV inválido: ${(err as Error).message}`);
   }
 }

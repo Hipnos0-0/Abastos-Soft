@@ -2,6 +2,7 @@ import { URL } from 'node:url';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as ventasRoutes from './routes/ventas.routes';
 import * as reportesRoutes from './routes/reportes.routes';
+import * as clientesRoutes from './routes/clientes.routes';
 import { logger } from './middlewares/logger';
 
 async function obtenerVentasAsync(): Promise<{ cajas: number; arpias: number; total: number }> {
@@ -46,9 +47,21 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     if (path === '/ventas' && method === 'GET') return ventasRoutes.listarVentas(req, res);
+    if (path === '/clientes' && method === 'POST') return await clientesRoutes.crearCliente(req, res);
     if (path === '/ventas' && method === 'POST') return await ventasRoutes.crearVenta(req, res);
     if (path === '/ventas/importar' && method === 'POST') return await ventasRoutes.importarVentasCsv(req, res);
     if (path === '/reportes/ventas/csv' && method === 'GET') return await reportesRoutes.exportarVentasCsv(req, res);
+
+    const matchCliente = path.match(/^\/clientes\/(\d+)$/);
+    if (matchCliente) {
+       const id = matchCliente[1];
+        if (method === 'GET') return await clientesRoutes.obtenerCliente(req, res, id);
+  }
+
+    const matchLiquidar = path.match(/^\/clientes\/(\d+)\/liquidar$/);
+    if (matchLiquidar && method === 'POST') {
+      return await clientesRoutes.liquidarCliente(req, res, matchLiquidar[1]);
+}
 
     const match = path.match(/^\/ventas\/(\d+)$/);
     if (match) {

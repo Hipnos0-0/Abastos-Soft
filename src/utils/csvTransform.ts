@@ -1,12 +1,20 @@
 import { Transform, type TransformCallback } from 'node:stream';
-import type { Venta } from '../types/venta.types';
+
+// Forma de fila que espera este transform — ya no depende del dominio
+interface FilaReporteVenta {
+  id: number;
+  cliente: string;
+  producto: string;
+  cantidad: number;
+  total: number;
+}
 
 export function csvTransform(): Transform {
   let headerEnviado = false;
 
   return new Transform({
     objectMode: true,
-    transform(venta: Venta, _encoding: BufferEncoding, callback: TransformCallback) {
+    transform(venta: FilaReporteVenta, _encoding: BufferEncoding, callback: TransformCallback) {
       let salida = '';
 
       if (!headerEnviado) {

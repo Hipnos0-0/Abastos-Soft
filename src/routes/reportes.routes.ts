@@ -2,9 +2,16 @@ import type { ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { csvTransform } from '../utils/csvTransform';
-import type { Venta } from '../types/venta.types';
 
-function* generarVentasSimuladas(cantidad: number): Generator<Venta> {
+interface FilaReporteVenta {
+  id: number;
+  cliente: string;
+  producto: string;
+  cantidad: number;
+  total: number;
+}
+
+function* generarVentasSimuladas(cantidad: number): Generator<FilaReporteVenta> {
   const productos = ['Caja de jitomate', 'Caja de cebolla', 'Arpía de cebolla', 'Caja de papa', 'Caja de limón'];
   const clientes = ['Frutas El Sol', 'Verduras La Central', 'Abarrotes Don Beto', 'Mercado Iztapalapa'];
   for (let i = 1; i <= cantidad; i++) {
