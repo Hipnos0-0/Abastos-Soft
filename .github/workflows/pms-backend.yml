@@ -1,0 +1,92 @@
+name: PMS Backend - pruebas
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pms-backend/**'
+      - '.github/workflows/pms-backend.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'pms-backend/**'
+      - '.github/workflows/pms-backend.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: pms-backend
+
+jobs:
+  test:
+    name: Tipos, pruebas con cobertura y build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: pms_user
+          POSTGRES_PASSWORD: pms_password
+          POSTGRES_DB: pms_db_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U pms_user -d pms_db_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      NODE_ENV: test
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: pms_user
+      DB_PASSWORD: pms_password
+      DB_NAME: pms_db_test
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci_secreto_solo_para_pruebas
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: pms-backend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Verificar tipos
+        run: npx tsc --noEmit -p tsconfig.json
+
+      - name: Ejecutar pruebas y medir cobertura
+        run: npm run test:coverage
+
+      - name: Compilar para producción
+        run: npm run build
+
+      - name: Guardar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura
+          path: pms-backend/coverage/
+          if-no-files-found: ignore
