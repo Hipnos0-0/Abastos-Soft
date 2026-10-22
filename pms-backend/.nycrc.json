@@ -1,0 +1,8 @@
+{
+  "extension": [".ts"],
+  "include": ["src/**/*.ts"],
+  "exclude": ["src/main.ts", "src/workers/email_worker.ts", "src/workers/activity_worker.ts", "src/workers/events_worker.ts", "src/types/**", "src/**/*.d.ts"],
+  "all": true,
+  "reporter": ["text", "html"],
+  "report-dir": "coverage"
+}
