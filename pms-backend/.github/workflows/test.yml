@@ -1,30 +1,14 @@
-name: PMS Backend - pruebas
+name: Pruebas automatizadas
 
 on:
   push:
-    branches: [main]
-    paths:
-      - 'pms-backend/**'
-      - '.github/workflows/pms-backend.yml'
+    branches: [main, develop]
   pull_request:
     branches: [main]
-    paths:
-      - 'pms-backend/**'
-      - '.github/workflows/pms-backend.yml'
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
-defaults:
-  run:
-    working-directory: pms-backend
 
 jobs:
   test:
-    name: Tipos, pruebas con cobertura y build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
 
     services:
       postgres:
@@ -57,8 +41,7 @@ jobs:
       DB_USER: pms_user
       DB_PASSWORD: pms_password
       DB_NAME: pms_db_test
-      REDIS_URL: redis://localhost:6379
-      JWT_SECRET: ci_secreto_solo_para_pruebas
+      JWT_SECRET: secreto_solo_para_ci
 
     steps:
       - name: Clonar repositorio
@@ -69,7 +52,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: pms-backend/package-lock.json
 
       - name: Instalar dependencias
         run: npm ci
@@ -88,5 +70,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: cobertura
-          path: pms-backend/coverage/
-          if-no-files-found: ignore
+          path: coverage/
