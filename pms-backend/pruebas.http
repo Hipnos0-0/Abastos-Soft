@@ -1,0 +1,166 @@
+@baseUrl = http://127.0.0.1:3000
+@email = superadmin@pms.com
+@password = Admin123!
+
+### Salud del servicio
+GET {{baseUrl}}/ping
+
+### Login (guarda el token para las siguientes peticiones)
+# @name login
+POST {{baseUrl}}/api/users/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "{{password}}"
+}
+
+### Login con contraseña incorrecta (400)
+POST {{baseUrl}}/api/users/login
+Content-Type: application/json
+
+{
+  "email": "{{email}}",
+  "password": "incorrecta"
+}
+
+### Petición sin token (401)
+GET {{baseUrl}}/api/users
+
+### Listar usuarios paginado
+# @name listUsers
+GET {{baseUrl}}/api/users?page=1&limit=5
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Listar roles
+GET {{baseUrl}}/api/roles
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Crear proyecto
+# @name createProject
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Proyecto HTTP {{$randomInt 1 99999}}",
+  "description": "Creado desde pruebas.http"
+}
+
+### Crear proyecto con tarea inicial (transacción)
+POST {{baseUrl}}/api/projects/transaccion-atomica
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Atomico HTTP {{$randomInt 1 99999}}"
+}
+
+### Detalle del proyecto creado
+GET {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Crear tarea en el proyecto
+# @name createTask
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Tarea HTTP {{$randomInt 1 99999}}",
+  "project_id": "{{createProject.response.body.$.data.project_id}}",
+  "user_id": "{{listUsers.response.body.$.data[0].user_id}}",
+  "priority": "High"
+}
+
+### Crear tarea con nombre repetido (409)
+POST {{baseUrl}}/api/tasks
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "{{createTask.response.body.$.data.name}}",
+  "project_id": "{{createProject.response.body.$.data.project_id}}"
+}
+
+### Detalle de la tarea
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Iniciar la tarea (cambio de estado, genera historial y evento)
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "{{createTask.response.body.$.data.name}}",
+  "project_id": "{{createProject.response.body.$.data.project_id}}",
+  "status": "In-Progress"
+}
+
+### Saltar de No iniciada a Completada (409)
+PUT {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "{{createTask.response.body.$.data.name}}",
+  "project_id": "{{createProject.response.body.$.data.project_id}}",
+  "status": "Completed"
+}
+
+### Historial de cambios de la tarea
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}/history
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Deshacer el último cambio
+POST {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}/undo
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Actividad de la tarea (LevelDB, requiere el worker de actividad)
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}/activity?limit=10
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Flujo de eventos y estado reconstruido (Event Store)
+GET {{baseUrl}}/api/tasks/{{createTask.response.body.$.data.task_id}}/events?limit=20
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Crear comentario en la tarea
+POST {{baseUrl}}/api/comments
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "comment": "Comentario desde pruebas.http",
+  "task_id": "{{createTask.response.body.$.data.task_id}}"
+}
+
+### Crear tarea activa con límite de concurrencia (SERIALIZABLE)
+POST {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}/active-tasks
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Activa HTTP {{$randomInt 1 99999}}",
+  "user_id": "{{listUsers.response.body.$.data[0].user_id}}"
+}
+
+### Reporte del proyecto en JSON
+GET {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}/report?format=json
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Reporte del proyecto en CSV (descarga)
+GET {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}/report?format=csv
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Métricas del proyecto con ventanas de 60 minutos
+GET {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}/metrics?windowMinutes=60
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Pronóstico Monte Carlo (422 si hay menos de 3 tareas completadas)
+GET {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}/forecast?simulations=10000&seed=42
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
+
+### Borrar el proyecto de prueba (en cascada: tareas, comentarios y eventos)
+DELETE {{baseUrl}}/api/projects/{{createProject.response.body.$.data.project_id}}
+Authorization: Bearer {{login.response.body.$.data.accessToken}}
