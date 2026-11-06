@@ -10,9 +10,11 @@
     "lint": "eslint src --ext .ts",
     "lint:fix": "eslint src --ext .ts --fix",
     "format": "prettier --write \"src/**/*.ts\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "crear-admin": "tsx --env-file=.env src/scripts/crearAdmin.ts",
+    "smoke": "node scripts/smoke_test.js --deliverable=e1.1"
   },
-    "lint-staged": {
+  "lint-staged": {
     "src/**/*.ts": [
       "eslint --fix",
       "prettier --write"
@@ -34,7 +36,9 @@
     "@commitlint/cli": "^21.2.3",
     "@commitlint/config-conventional": "^21.2.3",
     "@eslint/js": "^10.0.1",
+    "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.3",
+    "@types/pg": "^8.23.1",
     "eslint": "^10.12.0",
     "eslint-config-prettier": "^10.1.8",
     "husky": "^9.1.7",
@@ -43,5 +47,12 @@
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.1"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "ioredis": "^6.0.0",
+    "jsonwebtoken": "^9.0.3",
+    "pg": "^8.23.1",
+    "zod": "^4.6.7"
   }
 }

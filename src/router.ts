@@ -3,6 +3,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import * as ventasRoutes from './routes/ventas.routes';
 import * as reportesRoutes from './routes/reportes.routes';
 import * as clientesRoutes from './routes/clientes.routes';
+import * as authRoutes from './interface/routes/auth.routes';
+import * as sistemaRoutes from './interface/routes/sistema.routes';
+import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
 
 async function obtenerVentasAsync(): Promise<{ cajas: number; arpias: number; total: number }> {
@@ -26,6 +29,16 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
   const method = req.method;
 
   try {
+    if (path === '/api/v1/health' && method === 'GET') return await sistemaRoutes.health(req, res);
+    if (path === '/api/v1/auth/register' && method === 'POST')
+      return await authRoutes.registrar(req, res);
+    if (path === '/api/v1/auth/login' && method === 'POST') return await authRoutes.login(req, res);
+    if (path === '/api/v1/auth/refresh-token' && method === 'POST')
+      return await authRoutes.refreshToken(req, res);
+    if (path === '/api/v1/auth/me' && method === 'GET') return await authRoutes.me(req, res);
+    if (path === '/api/v1/usuarios' && method === 'GET')
+      return await authRoutes.listarUsuarios(req, res);
+
     if (path === '/health' && method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ status: 'ok' }));
@@ -47,21 +60,24 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     }
 
     if (path === '/ventas' && method === 'GET') return ventasRoutes.listarVentas(req, res);
-    if (path === '/clientes' && method === 'POST') return await clientesRoutes.crearCliente(req, res);
+    if (path === '/clientes' && method === 'POST')
+      return await clientesRoutes.crearCliente(req, res);
     if (path === '/ventas' && method === 'POST') return await ventasRoutes.crearVenta(req, res);
-    if (path === '/ventas/importar' && method === 'POST') return await ventasRoutes.importarVentasCsv(req, res);
-    if (path === '/reportes/ventas/csv' && method === 'GET') return await reportesRoutes.exportarVentasCsv(req, res);
+    if (path === '/ventas/importar' && method === 'POST')
+      return await ventasRoutes.importarVentasCsv(req, res);
+    if (path === '/reportes/ventas/csv' && method === 'GET')
+      return await reportesRoutes.exportarVentasCsv(req, res);
 
     const matchCliente = path.match(/^\/clientes\/(\d+)$/);
     if (matchCliente) {
-       const id = matchCliente[1];
-        if (method === 'GET') return await clientesRoutes.obtenerCliente(req, res, id);
-  }
+      const id = matchCliente[1];
+      if (method === 'GET') return await clientesRoutes.obtenerCliente(req, res, id);
+    }
 
     const matchLiquidar = path.match(/^\/clientes\/(\d+)\/liquidar$/);
     if (matchLiquidar && method === 'POST') {
       return await clientesRoutes.liquidarCliente(req, res, matchLiquidar[1]);
-}
+    }
 
     const match = path.match(/^\/ventas\/(\d+)$/);
     if (match) {
@@ -74,6 +90,11 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Ruta no encontrada' }));
   } catch (err) {
+    if (err instanceof AppError) {
+      res.writeHead(err.status, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify({ error: err.message, detalles: err.detalles }));
+      return;
+    }
     console.error('Error no controlado:', (err as Error).message);
     res.writeHead(500, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'Error interno del servidor' }));

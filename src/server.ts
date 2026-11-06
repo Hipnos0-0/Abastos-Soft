@@ -2,10 +2,20 @@ import cluster from 'node:cluster';
 import os from 'node:os';
 import http from 'node:http';
 import { router } from './router';
+import { env } from './config/env';
+import { migrar } from './infrastructure/database/migrar';
+import { PostgresClient } from './infrastructure/database/PostgresClient';
 
-const PORT = process.env.PORT ?? 3000;
+async function iniciarPrimario(): Promise<void> {
+  try {
+    await migrar();
+    console.log('Migraciones aplicadas');
+  } catch (err) {
+    console.warn('No se pudo migrar la BD (¿docker compose up -d?):', (err as Error).message);
+  } finally {
+    await PostgresClient.cerrar();
+  }
 
-if (cluster.isPrimary) {
   const numCPUs = os.cpus().length;
   console.log(`Proceso primario ${process.pid}. Levantando ${numCPUs} workers...`);
 
@@ -15,11 +25,13 @@ if (cluster.isPrimary) {
     console.log(`Worker ${worker.process.pid} murió (${señal || code}). Levantando reemplazo...`);
     cluster.fork();
   });
-} else {
+}
+
+function iniciarWorker(): void {
   const server = http.createServer(router);
 
-  server.listen(PORT, () => {
-    console.log(`Worker ${process.pid} escuchando en http://localhost:${PORT}`);
+  server.listen(env.port, () => {
+    console.log(`Worker ${process.pid} escuchando en http://localhost:${env.port}`);
   });
 
   function apagarOrdenadamente(señal: string): void {
@@ -33,4 +45,10 @@ if (cluster.isPrimary) {
 
   process.on('SIGINT', () => apagarOrdenadamente('SIGINT'));
   process.on('SIGTERM', () => apagarOrdenadamente('SIGTERM'));
+}
+
+if (cluster.isPrimary) {
+  void iniciarPrimario();
+} else {
+  iniciarWorker();
 }
