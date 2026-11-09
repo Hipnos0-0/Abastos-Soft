@@ -5,6 +5,7 @@ import * as reportesRoutes from './routes/reportes.routes';
 import * as clientesRoutes from './routes/clientes.routes';
 import * as authRoutes from './interface/routes/auth.routes';
 import * as sistemaRoutes from './interface/routes/sistema.routes';
+import * as recursosRoutes from './interface/routes/recursos.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
 
@@ -22,13 +23,14 @@ function calcularVentaBloqueante(): number {
 }
 
 export async function router(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  logger(req);
+  logger(req, res);
 
   const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host}`);
   const path = parsedUrl.pathname;
   const method = req.method;
 
   try {
+    // --- API v1: salud y autenticación (e1.1) ---
     if (path === '/api/v1/health' && method === 'GET') return await sistemaRoutes.health(req, res);
     if (path === '/api/v1/auth/register' && method === 'POST')
       return await authRoutes.registrar(req, res);
@@ -39,6 +41,15 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     if (path === '/api/v1/usuarios' && method === 'GET')
       return await authRoutes.listarUsuarios(req, res);
 
+    // --- API v1: entidades de negocio (e1.2) ---
+    if (
+      path.startsWith('/api/v1/') &&
+      (await recursosRoutes.manejarRecurso(req, res, path, method ?? '', parsedUrl.searchParams))
+    ) {
+      return;
+    }
+
+    // --- Rutas anteriores ---
     if (path === '/health' && method === 'GET') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({ status: 'ok' }));

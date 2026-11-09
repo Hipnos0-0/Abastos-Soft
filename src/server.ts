@@ -5,10 +5,12 @@ import { router } from './router';
 import { env } from './config/env';
 import { migrar } from './infrastructure/database/migrar';
 import { PostgresClient } from './infrastructure/database/PostgresClient';
+import { TypeOrmClient } from './infrastructure/orm/TypeOrmClient';
 
 async function iniciarPrimario(): Promise<void> {
   try {
     await migrar();
+    await TypeOrmClient.sincronizar();
     console.log('Migraciones aplicadas');
   } catch (err) {
     console.warn('No se pudo migrar la BD (¿docker compose up -d?):', (err as Error).message);
