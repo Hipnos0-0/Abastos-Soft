@@ -9,16 +9,16 @@
 
 | Hito / Entregable | Tag de Release | Estatus de Puntualidad | Calificación | Estado |
 | :--- | :---: | :---: | :---: | :---: |
-| **Entregable 1.1: Arquitectura y JWT** | `v0.1.0-e1.1` | TARDIA_24H (-15 pts) | **85 / 100** | ✅ Aprobado |
+| **Entregable 1.1: Arquitectura y JWT** | `v0.1.0-e1.1` | A_TIEMPO | **100 / 100** | ✅ Aprobado |
 | **Entregable 1.2: Entidades e Índices B-Tree** | `v0.1.0-e1.2` | A_TIEMPO | **100 / 100** | ✅ Aprobado |
-| **Promedio Global Semana 1** | — | — | **92.5 / 100** | ✅ APROBADO |
+| **Promedio Global Semana 1** | — | — | **100 / 100** | ✅ APROBADO |
 
 ---
 
 ## 2. Diagnóstico Técnico Formativo
 
 ### Entregable 1.1 (`v0.1.0-e1.1`)
-* Entregable e1.1 evaluado. Tag: v0.1.0-e1.1. Estatus: TARDIA_24H (-15 pts). Calificación final: 85/100.
+* Entregable e1.1 evaluado. Tag: v0.1.0-e1.1. Estatus: A_TIEMPO. Calificación final: 100/100.
 * **Arquitectura Limpia:** Separación en capas (controladores, servicios, dominio, repositorios).
 * **Contenedores:** `docker-compose.yml` con PostgreSQL 16 y Redis 7 alpine.
 * **Seguridad:** Autenticación JWT y hashing Bcrypt con costo >= 10.
