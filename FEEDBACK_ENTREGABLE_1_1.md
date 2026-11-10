@@ -19,8 +19,8 @@
 | **Módulo de Autenticación, Hashing Bcrypt y Tokens JWT** | 30 pts | **30 / 30 pts** | ✅ Aprobado |
 | **Tipado Estricto TypeScript & Calidad de Código** | 20 pts | **20 / 20 pts** | ✅ Aprobado |
 | **Subtotal Técnico** | **100 pts** | **100 pts** | — |
-| **Deducción por Puntualidad / Ventana de Entrega** | — | **-15 pts (Entrega tardía 24h)** | Estatus: `TARDIA_24H (-15 pts)` |
-| **CALIFICACIÓN FINAL ASENTADA EN MOODLE** | **100 pts** | **85 / 100 pts** | ✅ APROBADO |
+| **Deducción por Puntualidad / Ventana de Entrega** | — | **0 pts (Puntual)** | Estatus: `A_TIEMPO` |
+| **CALIFICACIÓN FINAL ASENTADA EN MOODLE** | **100 pts** | **100 / 100 pts** | ✅ APROBADO |
 
 ---
 
@@ -52,5 +52,5 @@
 ---
 
 ## 3. Política de Reentrega y Mejora de Nota (Tags `-rev`)
-* Tu calificación en este entregable es de **85 pts** (aprobatoria). No es obligatorio reenviar, salvo que desees subsanar las observaciones técnicas señaladas.
+* Tu calificación en este entregable es de **100 pts** (aprobatoria). No es obligatorio reenviar, salvo que desees subsanar las observaciones técnicas señaladas.
 * **Tope reglamentario de reentrega:** 85 pts (o 70 pts para proyectos con regularización tardía de requerimientos).
