@@ -1,15 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { z } from 'zod';
 import type { Rol } from '../../domain/Rol';
-import type { CrudService, Pagina } from '../../application/services/CrudService';
+import type { ConsultaPaginada, CrudService, Pagina } from '../../application/services/CrudService';
 import { AppError } from '../../application/errors';
 import { enviarJson, leerJson } from '../http/respuestas';
 import { validar } from '../http/dto';
+import { construirConsulta, type DefConsulta } from '../http/consultas';
 import {
   entradaDto,
   liquidacionActualizarDto,
   liquidacionCrearDto,
-  paginacionDto,
   productoAgricolaDto,
   productorDto,
   tarimaLoteDto,
@@ -28,9 +28,11 @@ import {
 
 interface Recurso {
   ruta: string;
+  alias: string[];
+  consulta: DefConsulta;
   lectura: Rol[];
   escritura: Rol[];
-  listar(page: number, limit: number): Promise<Pagina<unknown>>;
+  listar(consulta: ConsultaPaginada): Promise<Pagina<unknown>>;
   obtener(id: number): Promise<unknown>;
   crear(cuerpo: unknown): Promise<unknown>;
   actualizar(id: number, cuerpo: unknown): Promise<unknown>;
@@ -39,6 +41,8 @@ interface Recurso {
 
 interface Definicion<T extends { id: number }> {
   ruta: string;
+  alias?: string[];
+  consulta: DefConsulta;
   servicio: CrudService<T>;
   crearDto: z.ZodType<Partial<T>>;
   actualizarDto: z.ZodType<Partial<T>>;
@@ -49,9 +53,11 @@ interface Definicion<T extends { id: number }> {
 function definir<T extends { id: number }>(d: Definicion<T>): Recurso {
   return {
     ruta: d.ruta,
+    alias: d.alias ?? [],
+    consulta: d.consulta,
     lectura: d.lectura,
     escritura: d.escritura,
-    listar: (page, limit) => d.servicio.listar(page, limit),
+    listar: (consulta) => d.servicio.listar(consulta),
     obtener: (id) => d.servicio.obtener(id),
     crear: (cuerpo) => d.servicio.crear(validar(d.crearDto, cuerpo)),
     actualizar: (id, cuerpo) => d.servicio.actualizar(id, validar(d.actualizarDto, cuerpo)),
@@ -64,10 +70,17 @@ const CAJERO: Rol = 'cajero_bascula';
 const ANDEN: Rol = 'encargado_anden';
 const PRODUCTOR: Rol = 'productor';
 
-/** Las rutas son exactamente las que pide el smoke test de e1.2. */
+/** Las rutas son exactamente las que pide el smoke test (e1.2 y e2.1). */
 const RECURSOS: Recurso[] = [
   definir({
     ruta: 'productores',
+    consulta: {
+      filtros: [
+        { param: 'rfc', propiedad: 'rfc', tipo: 'rfc' },
+        { param: 'nombre', propiedad: 'nombre', tipo: 'texto-parcial' },
+      ],
+      ordenables: ['id', 'nombre', 'rfc', 'creadoEn'],
+    },
     servicio: productorService,
     crearDto: productorDto,
     actualizarDto: productorDto.partial(),
@@ -76,6 +89,14 @@ const RECURSOS: Recurso[] = [
   }),
   definir({
     ruta: 'productoagricolas',
+    consulta: {
+      filtros: [
+        { param: 'nombre', propiedad: 'nombre', tipo: 'texto-parcial' },
+        { param: 'categoria', propiedad: 'categoria', tipo: 'texto' },
+        { param: 'unidad', propiedad: 'unidad', tipo: 'texto' },
+      ],
+      ordenables: ['id', 'nombre', 'categoria', 'creadoEn'],
+    },
     servicio: productoService,
     crearDto: productoAgricolaDto,
     actualizarDto: productoAgricolaDto.partial(),
@@ -84,6 +105,15 @@ const RECURSOS: Recurso[] = [
   }),
   definir({
     ruta: 'entradaconsignaciones',
+    consulta: {
+      filtros: [
+        { param: 'productor', propiedad: 'productorId', tipo: 'entero' },
+        { param: 'estado', propiedad: 'estado', tipo: 'texto' },
+        { param: 'desde', propiedad: 'fecha', tipo: 'fecha-desde' },
+        { param: 'hasta', propiedad: 'fecha', tipo: 'fecha-hasta' },
+      ],
+      ordenables: ['id', 'fecha', 'estado', 'creadoEn'],
+    },
     servicio: entradaService,
     crearDto: entradaDto,
     actualizarDto: entradaDto.partial(),
@@ -92,6 +122,16 @@ const RECURSOS: Recurso[] = [
   }),
   definir({
     ruta: 'tarimalotes',
+    alias: ['lotes'],
+    consulta: {
+      filtros: [
+        { param: 'producto', propiedad: 'productoId', tipo: 'entero' },
+        { param: 'productor', propiedad: 'productorId', tipo: 'entero' },
+        { param: 'entrada', propiedad: 'entradaId', tipo: 'entero' },
+        { param: 'frescura', propiedad: 'frescura', tipo: 'entero' },
+      ],
+      ordenables: ['id', 'frescura', 'cantidadCajas', 'precioUnitario', 'creadoEn'],
+    },
     servicio: tarimaLoteService,
     crearDto: tarimaLoteDto,
     actualizarDto: tarimaLoteDto.partial(),
@@ -100,6 +140,16 @@ const RECURSOS: Recurso[] = [
   }),
   definir({
     ruta: 'ventamayoreos',
+    consulta: {
+      filtros: [
+        { param: 'tipoPago', propiedad: 'tipoPago', tipo: 'texto' },
+        { param: 'lote', propiedad: 'tarimaLoteId', tipo: 'entero' },
+        { param: 'cliente', propiedad: 'clienteNombre', tipo: 'texto-parcial' },
+        { param: 'desde', propiedad: 'fecha', tipo: 'fecha-desde' },
+        { param: 'hasta', propiedad: 'fecha', tipo: 'fecha-hasta' },
+      ],
+      ordenables: ['id', 'fecha', 'total', 'creadoEn'],
+    },
     servicio: ventaService,
     crearDto: ventaCrearDto,
     actualizarDto: ventaActualizarDto,
@@ -108,6 +158,15 @@ const RECURSOS: Recurso[] = [
   }),
   definir({
     ruta: 'liquidacionproductores',
+    consulta: {
+      filtros: [
+        { param: 'productor', propiedad: 'productorId', tipo: 'entero' },
+        { param: 'entrada', propiedad: 'entradaId', tipo: 'entero' },
+        { param: 'desde', propiedad: 'fecha', tipo: 'fecha-desde' },
+        { param: 'hasta', propiedad: 'fecha', tipo: 'fecha-hasta' },
+      ],
+      ordenables: ['id', 'fecha', 'totalNeto', 'creadoEn'],
+    },
     servicio: liquidacionService,
     crearDto: liquidacionCrearDto,
     actualizarDto: liquidacionActualizarDto,
@@ -116,7 +175,9 @@ const RECURSOS: Recurso[] = [
   }),
 ];
 
-const POR_RUTA = new Map(RECURSOS.map((r) => [r.ruta, r]));
+const POR_RUTA = new Map(
+  RECURSOS.flatMap((r) => [r.ruta, ...r.alias].map((nombre): [string, Recurso] => [nombre, r])),
+);
 const PATRON = /^\/api\/v1\/([a-z]+)(?:\/(\d+))?$/;
 const ID_MAXIMO = 2_147_483_647;
 
@@ -144,8 +205,7 @@ export async function manejarRecurso(
 
   if (idTexto === undefined) {
     if (metodo === 'GET') {
-      const { page, limit } = validar(paginacionDto, Object.fromEntries(consulta));
-      enviarJson(res, 200, await recurso.listar(page, limit));
+      enviarJson(res, 200, await recurso.listar(construirConsulta(recurso.consulta, consulta)));
     } else {
       enviarJson(res, 201, await recurso.crear(await leerJson(req)));
     }

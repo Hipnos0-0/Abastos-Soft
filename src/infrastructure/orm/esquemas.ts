@@ -123,6 +123,7 @@ export const TarimaLoteSchema = new EntitySchema<TarimaLote>({
   indices: [
     // Índice compuesto B-Tree pedido en e1.2: lotes(producto_id, productor_id)
     { name: 'IDX_lotes_producto_productor', columns: ['productoId', 'productorId'] },
+    { name: 'IDX_lotes_producto_frescura', columns: ['productoId', 'frescura'] },
     { name: 'IDX_lotes_entrada', columns: ['entradaId'] },
   ],
 });

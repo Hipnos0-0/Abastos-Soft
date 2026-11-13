@@ -12,7 +12,8 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "prepare": "husky",
     "crear-admin": "tsx --env-file=.env src/scripts/crearAdmin.ts",
-    "smoke": "node scripts/smoke_test.js --deliverable=e1.1"
+    "smoke": "node scripts/smoke_test.js --deliverable=e2.1",
+    "sembrar": "tsx --env-file=.env src/scripts/sembrarDatos.ts"
   },
   "lint-staged": {
     "src/**/*.ts": [

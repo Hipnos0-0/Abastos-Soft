@@ -9,6 +9,7 @@ import { UsuarioRepositoryPostgres } from './infrastructure/repositories/Usuario
 import { BcryptHasher } from './infrastructure/security/BcryptHasher';
 import { JwtTokenService } from './infrastructure/security/JwtTokenService';
 import { AuthService } from './application/services/AuthService';
+import { CrudConCache } from './infrastructure/cache/CrudConCache';
 import { CrudService } from './application/services/CrudService';
 import { TypeOrmCrudRepository } from './infrastructure/orm/TypeOrmCrudRepository';
 import {
@@ -43,29 +44,29 @@ export const passwordHasher = new BcryptHasher(10);
 export const tokenService = new JwtTokenService();
 export const authService = new AuthService(usuarioRepository, passwordHasher, tokenService);
 
-// --- e1.2: entidades de negocio ---
+// --- e1.2 / e2.1: entidades de negocio con caché Redis ---
 export const productorService = new CrudService<Productor>(
-  new TypeOrmCrudRepository(ProductorSchema),
+  new CrudConCache(new TypeOrmCrudRepository(ProductorSchema), 'productores'),
   'Productor',
 );
 export const productoService = new CrudService<ProductoAgricola>(
-  new TypeOrmCrudRepository(ProductoAgricolaSchema),
+  new CrudConCache(new TypeOrmCrudRepository(ProductoAgricolaSchema), 'productoagricolas'),
   'Producto agrícola',
 );
 export const entradaService = new CrudService<EntradaConsignacion>(
-  new TypeOrmCrudRepository(EntradaConsignacionSchema),
+  new CrudConCache(new TypeOrmCrudRepository(EntradaConsignacionSchema), 'entradaconsignaciones'),
   'Entrada de consignación',
 );
 export const tarimaLoteService = new CrudService<TarimaLote>(
-  new TypeOrmCrudRepository(TarimaLoteSchema),
+  new CrudConCache(new TypeOrmCrudRepository(TarimaLoteSchema), 'tarimalotes'),
   'Tarima/lote',
 );
 export const ventaService = new CrudService<VentaMayoreo>(
-  new TypeOrmCrudRepository(VentaMayoreoSchema),
+  new CrudConCache(new TypeOrmCrudRepository(VentaMayoreoSchema), 'ventamayoreos'),
   'Venta',
 );
 export const liquidacionService = new CrudService<LiquidacionProductor>(
-  new TypeOrmCrudRepository(LiquidacionProductorSchema),
+  new CrudConCache(new TypeOrmCrudRepository(LiquidacionProductorSchema), 'liquidacionproductores'),
   'Liquidación',
 );
 

@@ -1,4 +1,4 @@
-import type { ICrudRepository } from '../../domain/repositories/ICrudRepository';
+import type { Filtro, ICrudRepository, Orden } from '../../domain/repositories/ICrudRepository';
 import { AppError } from '../errors';
 
 export interface Pagina<T> {
@@ -9,14 +9,29 @@ export interface Pagina<T> {
   totalPages: number;
 }
 
+export interface ConsultaPaginada {
+  page: number;
+  limit: number;
+  filtros: Filtro[];
+  ordenarPor: string;
+  orden: Orden;
+}
+
 export class CrudService<T extends { id: number }> {
   constructor(
     private readonly repositorio: ICrudRepository<T>,
     private readonly nombre: string,
   ) {}
 
-  async listar(page: number, limit: number): Promise<Pagina<T>> {
-    const [data, total] = await this.repositorio.listar((page - 1) * limit, limit);
+  async listar(consulta: ConsultaPaginada): Promise<Pagina<T>> {
+    const { page, limit } = consulta;
+    const [data, total] = await this.repositorio.listar({
+      saltar: (page - 1) * limit,
+      tomar: limit,
+      filtros: consulta.filtros,
+      ordenarPor: consulta.ordenarPor,
+      orden: consulta.orden,
+    });
     return { data, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) };
   }
 

@@ -1,10 +1,9 @@
 import type { DeepPartial, EntitySchema, ObjectLiteral, Repository } from 'typeorm';
 import type { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
-import type { ICrudRepository } from '../../domain/repositories/ICrudRepository';
+import type { ConsultaLista, ICrudRepository } from '../../domain/repositories/ICrudRepository';
 import { AppError } from '../../application/errors';
 import { TypeOrmClient } from './TypeOrmClient';
 
-/** Traduce errores de PostgreSQL a errores HTTP del dominio. */
 function traducir(err: unknown): never {
   const codigo =
     typeof err === 'object' && err !== null && 'driverError' in err
@@ -27,13 +26,19 @@ export class TypeOrmCrudRepository<
     return (await TypeOrmClient.obtener()).getRepository(this.esquema);
   }
 
-  async listar(saltar: number, tomar: number): Promise<[T[], number]> {
+  async listar(consulta: ConsultaLista): Promise<[T[], number]> {
     const repo = await this.repo();
-    return repo
-      .createQueryBuilder('e')
-      .orderBy('e.id', 'ASC')
-      .skip(saltar)
-      .take(tomar)
+    const consultaSql = repo.createQueryBuilder('e');
+    consulta.filtros.forEach((f, i) => {
+      const parametro = `f${i}`;
+      const valor = f.operador === 'ILIKE' ? `%${String(f.valor)}%` : f.valor;
+      consultaSql.andWhere(`e.${f.propiedad} ${f.operador} :${parametro}`, { [parametro]: valor });
+    });
+    return consultaSql
+      .orderBy(`e.${consulta.ordenarPor}`, consulta.orden)
+      .addOrderBy('e.id', 'ASC')
+      .skip(consulta.saltar)
+      .take(consulta.tomar)
       .getManyAndCount();
   }
 
