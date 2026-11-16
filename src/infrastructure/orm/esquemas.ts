@@ -181,6 +181,35 @@ export const LiquidacionProductorSchema = new EntitySchema<LiquidacionProductor>
       scale: 2,
       transformer: numerico,
     },
+    comisionPorcentaje: {
+      name: 'comision_porcentaje',
+      type: 'numeric',
+      precision: 5,
+      scale: 2,
+      default: 0,
+      transformer: numerico,
+    },
+    comision: {
+      type: 'numeric',
+      precision: 14,
+      scale: 2,
+      default: 0,
+      transformer: numerico,
+    },
+    mermas: {
+      type: 'numeric',
+      precision: 14,
+      scale: 2,
+      default: 0,
+      transformer: numerico,
+    },
+    anticipos: {
+      type: 'numeric',
+      precision: 14,
+      scale: 2,
+      default: 0,
+      transformer: numerico,
+    },
     descuentos: {
       type: 'numeric',
       precision: 14,
@@ -212,6 +241,10 @@ export const LiquidacionProductorSchema = new EntitySchema<LiquidacionProductor>
   },
   checks: [
     { name: 'CHK_liquidacion_montos', expression: '"descuentos" >= 0 AND "total_neto" >= 0' },
+    {
+      name: 'CHK_liquidacion_comision',
+      expression: '"comision_porcentaje" BETWEEN 0 AND 100 AND "comision" >= 0',
+    },
   ],
   indices: [{ name: 'IDX_liquidaciones_productor', columns: ['productorId'] }],
 });

@@ -65,6 +65,10 @@ export type LiquidacionProductor = Base & {
   entradaId: number;
   fecha: string;
   totalBruto: number;
+  comisionPorcentaje: number;
+  comision: number;
+  mermas: number;
+  anticipos: number;
   descuentos: number;
   totalNeto: number;
   productor?: Productor;

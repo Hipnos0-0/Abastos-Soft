@@ -17,9 +17,11 @@ import {
   ventaCrearDto,
 } from '../http/dto-negocio';
 import { autenticar, requerirRol } from '../middlewares/auth';
+import { ventaOperacionDto } from '../http/dto-operaciones';
 import {
   entradaService,
   liquidacionService,
+  operacionesService,
   productoService,
   productorService,
   tarimaLoteService,
@@ -46,6 +48,8 @@ interface Definicion<T extends { id: number }> {
   servicio: CrudService<T>;
   crearDto: z.ZodType<Partial<T>>;
   actualizarDto: z.ZodType<Partial<T>>;
+  /** Reemplaza la creación genérica (por ejemplo, por una operación transaccional). */
+  crear?: (cuerpo: unknown) => Promise<unknown>;
   lectura: Rol[];
   escritura: Rol[];
 }
@@ -59,7 +63,7 @@ function definir<T extends { id: number }>(d: Definicion<T>): Recurso {
     escritura: d.escritura,
     listar: (consulta) => d.servicio.listar(consulta),
     obtener: (id) => d.servicio.obtener(id),
-    crear: (cuerpo) => d.servicio.crear(validar(d.crearDto, cuerpo)),
+    crear: d.crear ?? ((cuerpo) => d.servicio.crear(validar(d.crearDto, cuerpo))),
     actualizar: (id, cuerpo) => d.servicio.actualizar(id, validar(d.actualizarDto, cuerpo)),
     eliminar: (id) => d.servicio.eliminar(id),
   };
@@ -152,6 +156,8 @@ const RECURSOS: Recurso[] = [
     },
     servicio: ventaService,
     crearDto: ventaCrearDto,
+    // Vender siempre pasa por la operación transaccional: así no se puede vender más de lo que hay.
+    crear: (cuerpo) => operacionesService.registrarVenta(validar(ventaOperacionDto, cuerpo)),
     actualizarDto: ventaActualizarDto,
     lectura: [ADMIN, CAJERO],
     escritura: [ADMIN, CAJERO],

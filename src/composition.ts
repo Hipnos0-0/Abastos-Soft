@@ -11,6 +11,10 @@ import { JwtTokenService } from './infrastructure/security/JwtTokenService';
 import { AuthService } from './application/services/AuthService';
 import { CrudConCache } from './infrastructure/cache/CrudConCache';
 import { CrudService } from './application/services/CrudService';
+import { OperacionesService } from './application/services/OperacionesService';
+import { InvalidadorCache } from './infrastructure/cache/InvalidadorCache';
+import { UnidadDeTrabajoTypeOrm } from './infrastructure/orm/UnidadDeTrabajoTypeOrm';
+import { env } from './config/env';
 import { TypeOrmCrudRepository } from './infrastructure/orm/TypeOrmCrudRepository';
 import {
   EntradaConsignacionSchema,
@@ -68,6 +72,13 @@ export const ventaService = new CrudService<VentaMayoreo>(
 export const liquidacionService = new CrudService<LiquidacionProductor>(
   new CrudConCache(new TypeOrmCrudRepository(LiquidacionProductorSchema), 'liquidacionproductores'),
   'Liquidación',
+);
+
+// --- e2.2: operaciones transaccionales (QueryRunner, bloqueos y comisión configurable) ---
+export const operacionesService = new OperacionesService(
+  new UnidadDeTrabajoTypeOrm(),
+  new InvalidadorCache(),
+  { comisionPorDefecto: env.comisionBodegaPorcentaje },
 );
 
 export { ventaRepository, clienteRepository };

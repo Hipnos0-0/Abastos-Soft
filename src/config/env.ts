@@ -4,6 +4,17 @@ function requerida(nombre: string): string {
   return valor;
 }
 
+/** Lee un porcentaje (0 a 100) desde el entorno; si no está definido usa el valor por defecto. */
+function porcentaje(nombre: string, porDefecto: number): number {
+  const texto = process.env[nombre];
+  if (texto === undefined || texto.trim() === '') return porDefecto;
+  const valor = Number(texto);
+  if (!Number.isFinite(valor) || valor < 0 || valor > 100) {
+    throw new Error(`${nombre} debe ser un número entre 0 y 100`);
+  }
+  return valor;
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   db: {
@@ -14,6 +25,8 @@ export const env = {
     database: process.env.DB_NAME ?? 'backend_db',
   },
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
+  /** Comisión que cobra la bodega por defecto (%). Cada liquidación puede indicar otra. */
+  comisionBodegaPorcentaje: porcentaje('COMISION_BODEGA_PORCENTAJE', 10),
   jwt: {
     secret: requerida('JWT_SECRET'),
     refreshSecret: requerida('JWT_REFRESH_SECRET'),
