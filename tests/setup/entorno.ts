@@ -22,3 +22,7 @@ process.env.DB_NAME = base.endsWith('_test') ? base : `${base}_test`;
 // Y usan la base lógica 15 de Redis, para no mezclar su caché con la de desarrollo
 const urlRedis = (process.env.REDIS_URL ?? 'redis://localhost:6379').replace(/\/\d*$/, '');
 process.env.REDIS_URL = `${urlRedis}/15`;
+
+// Reintentos rápidos de la cola de notificaciones
+process.env.NOTIF_BACKOFF_MS = '50';
+process.env.NOTIF_INTENTOS = '3';

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { ESTADOS_ENTRADA, TIPOS_PAGO } from '../../domain/entities/Negocio';
+import { TIPOS_PAGO } from '../../domain/entities/Negocio';
 
 const idRef = z.number().int().positive();
 const dinero = z.number().min(0).max(999_999_999);
@@ -29,7 +29,6 @@ export const productoAgricolaDto = z.object({
 export const entradaDto = z.object({
   productorId: idRef,
   fecha: z.iso.date().optional(),
-  estado: z.enum(ESTADOS_ENTRADA).optional(),
   observaciones: z.string().trim().max(500).nullable().optional(),
 });
 

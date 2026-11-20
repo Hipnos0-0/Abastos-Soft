@@ -63,3 +63,14 @@ export interface ITransaccionNegocio {
 export interface IUnidadDeTrabajo {
   ejecutar<T>(trabajo: (tx: ITransaccionNegocio) => Promise<T>): Promise<T>;
 }
+
+/** Operaciones que necesita la máquina de estados dentro de una transacción. */
+export interface ITransaccionEstados {
+  bloquearEntrada(id: number): Promise<EntradaConsignacion | null>;
+  actualizarEstadoEntrada(id: number, estado: EstadoEntrada): Promise<void>;
+  existeLiquidacion(entradaId: number): Promise<boolean>;
+}
+
+export interface IUnidadDeTrabajoEstados {
+  ejecutar<T>(trabajo: (tx: ITransaccionEstados) => Promise<T>): Promise<T>;
+}

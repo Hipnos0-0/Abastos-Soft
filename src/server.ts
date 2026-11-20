@@ -6,6 +6,7 @@ import { env } from './config/env';
 import { migrar } from './infrastructure/database/migrar';
 import { PostgresClient } from './infrastructure/database/PostgresClient';
 import { TypeOrmClient } from './infrastructure/orm/TypeOrmClient';
+import { colaNotificaciones } from './composition';
 
 async function iniciarPrimario(): Promise<void> {
   try {
@@ -31,6 +32,7 @@ async function iniciarPrimario(): Promise<void> {
 
 function iniciarWorker(): void {
   const server = http.createServer(router);
+  colaNotificaciones.iniciarWorker();
 
   server.listen(env.port, () => {
     console.log(`Worker ${process.pid} escuchando en http://localhost:${env.port}`);
@@ -39,8 +41,10 @@ function iniciarWorker(): void {
   function apagarOrdenadamente(señal: string): void {
     console.log(`Worker ${process.pid} recibió ${señal}. Cerrando conexiones en curso...`);
     server.close(() => {
-      console.log(`Worker ${process.pid} cerrado correctamente.`);
-      process.exit(0);
+      void colaNotificaciones.cerrar().finally(() => {
+        console.log(`Worker ${process.pid} cerrado correctamente.`);
+        process.exit(0);
+      });
     });
     setTimeout(() => process.exit(1), 10000).unref();
   }

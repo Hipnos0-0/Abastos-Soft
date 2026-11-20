@@ -2,8 +2,10 @@ import type { EntityManager } from 'typeorm';
 import type { EntradaConsignacion, EstadoEntrada } from '../../domain/entities/Negocio';
 import type { LiquidacionProductor, TarimaLote, VentaMayoreo } from '../../domain/entities/Negocio';
 import type {
+  ITransaccionEstados,
   ITransaccionNegocio,
   IUnidadDeTrabajo,
+  IUnidadDeTrabajoEstados,
   NuevaEntrada,
   NuevaLiquidacion,
   NuevaVenta,
@@ -18,8 +20,7 @@ import {
 } from './esquemas';
 import { TypeOrmClient } from './TypeOrmClient';
 
-/** Operaciones sobre una transacción abierta (todas usan el mismo EntityManager del QueryRunner). */
-class TransaccionTypeOrm implements ITransaccionNegocio {
+class TransaccionTypeOrm implements ITransaccionNegocio, ITransaccionEstados {
   constructor(private readonly manager: EntityManager) {}
 
   async crearEntrada(datos: NuevaEntrada): Promise<EntradaConsignacion> {
@@ -57,7 +58,6 @@ class TransaccionTypeOrm implements ITransaccionNegocio {
   }
 
   bloquearLotesDeEntrada(entradaId: number): Promise<TarimaLote[]> {
-    // Orden fijo por id: evita bloqueos mutuos (deadlocks) entre transacciones.
     return this.manager
       .getRepository(TarimaLoteSchema)
       .createQueryBuilder('l')
@@ -108,6 +108,14 @@ class TransaccionTypeOrm implements ITransaccionNegocio {
     return repo.save(repo.create(datos));
   }
 
+  async actualizarEstadoEntrada(id: number, estado: EstadoEntrada): Promise<void> {
+    await this.manager.getRepository(EntradaConsignacionSchema).update(id, { estado });
+  }
+
+  async existeLiquidacion(entradaId: number): Promise<boolean> {
+    return this.manager.getRepository(LiquidacionProductorSchema).exists({ where: { entradaId } });
+  }
+
   async marcarEntradaLiquidada(id: number): Promise<void> {
     await this.manager
       .getRepository(EntradaConsignacionSchema)
@@ -115,13 +123,10 @@ class TransaccionTypeOrm implements ITransaccionNegocio {
   }
 }
 
-/**
- * Unidad de trabajo con QueryRunner: abre la transacción, confirma si todo sale bien
- * y revierte (rollback) ante cualquier error. Nivel de aislamiento READ COMMITTED
- * más bloqueos de fila (FOR UPDATE) donde hay concurrencia sobre el mismo registro.
- */
-export class UnidadDeTrabajoTypeOrm implements IUnidadDeTrabajo {
-  async ejecutar<T>(trabajo: (tx: ITransaccionNegocio) => Promise<T>): Promise<T> {
+export class UnidadDeTrabajoTypeOrm implements IUnidadDeTrabajo, IUnidadDeTrabajoEstados {
+  async ejecutar<T>(
+    trabajo: (tx: ITransaccionNegocio & ITransaccionEstados) => Promise<T>,
+  ): Promise<T> {
     const dataSource = await TypeOrmClient.obtener();
     const queryRunner = dataSource.createQueryRunner();
     await queryRunner.connect();

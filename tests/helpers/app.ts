@@ -4,6 +4,7 @@ import request from 'supertest';
 import { router } from '../../src/router';
 import { PostgresClient } from '../../src/infrastructure/database/PostgresClient';
 import { RedisClient } from '../../src/infrastructure/cache/RedisClient';
+import { colaNotificaciones } from '../../src/composition';
 import { TypeOrmClient } from '../../src/infrastructure/orm/TypeOrmClient';
 
 const servidor = http.createServer(router);
@@ -14,6 +15,7 @@ export async function iniciarServidor(): Promise<void> {
 
 export async function detenerServidor(): Promise<void> {
   await new Promise<void>((resolver) => servidor.close(() => resolver()));
+  await colaNotificaciones.cerrar();
   await TypeOrmClient.cerrar();
   await PostgresClient.cerrar();
   RedisClient.obtener().disconnect();

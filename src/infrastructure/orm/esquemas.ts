@@ -9,8 +9,8 @@ import {
   type TarimaLote,
   type VentaMayoreo,
 } from '../../domain/entities/Negocio';
+import type { Notificacion } from '../../domain/entities/Notificacion';
 
-/** NUMERIC de PostgreSQL llega como texto: se convierte a number. */
 const numerico: ValueTransformer = {
   to: (valor: number | null | undefined) => valor,
   from: (valor: string | null) => (valor === null ? null : Number(valor)),
@@ -249,6 +249,23 @@ export const LiquidacionProductorSchema = new EntitySchema<LiquidacionProductor>
   indices: [{ name: 'IDX_liquidaciones_productor', columns: ['productorId'] }],
 });
 
+/** Bandeja de notificaciones por usuario (se llena desde el worker de la cola). */
+export const NotificacionSchema = new EntitySchema<Notificacion>({
+  name: 'Notificacion',
+  tableName: 'notificaciones',
+  columns: {
+    id: { type: 'int', primary: true, generated: 'increment' },
+    usuarioId: { name: 'usuario_id', type: 'int' },
+    tipo: { type: 'varchar', length: 40 },
+    titulo: { type: 'varchar', length: 160 },
+    mensaje: { type: 'text' },
+    datos: { type: 'jsonb', nullable: true },
+    leida: { type: 'boolean', default: false },
+    creadoEn: { name: 'creado_en', type: 'timestamptz', createDate: true },
+  },
+  indices: [{ name: 'IDX_notificaciones_usuario', columns: ['usuarioId', 'leida', 'creadoEn'] }],
+});
+
 export const ESQUEMAS = [
   ProductorSchema,
   ProductoAgricolaSchema,
@@ -256,4 +273,5 @@ export const ESQUEMAS = [
   TarimaLoteSchema,
   VentaMayoreoSchema,
   LiquidacionProductorSchema,
+  NotificacionSchema,
 ];

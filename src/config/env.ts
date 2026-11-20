@@ -15,6 +15,17 @@ function porcentaje(nombre: string, porDefecto: number): number {
   return valor;
 }
 
+/** Lee un entero positivo desde el entorno; si no está definido usa el valor por defecto. */
+function entero(nombre: string, porDefecto: number): number {
+  const texto = process.env[nombre];
+  if (texto === undefined || texto.trim() === '') return porDefecto;
+  const valor = Number(texto);
+  if (!Number.isInteger(valor) || valor < 1) {
+    throw new Error(`${nombre} debe ser un entero mayor o igual a 1`);
+  }
+  return valor;
+}
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   db: {
@@ -27,6 +38,12 @@ export const env = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   /** Comisión que cobra la bodega por defecto (%). Cada liquidación puede indicar otra. */
   comisionBodegaPorcentaje: porcentaje('COMISION_BODEGA_PORCENTAJE', 10),
+  /** Cola asíncrona de notificaciones (BullMQ sobre Redis). */
+  notificaciones: {
+    intentos: entero('NOTIF_INTENTOS', 5),
+    backoffMs: entero('NOTIF_BACKOFF_MS', 1000),
+    concurrencia: entero('NOTIF_CONCURRENCIA', 5),
+  },
   jwt: {
     secret: requerida('JWT_SECRET'),
     refreshSecret: requerida('JWT_REFRESH_SECRET'),

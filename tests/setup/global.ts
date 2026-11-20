@@ -19,7 +19,7 @@ export default async function globalSetup(): Promise<void> {
   await migrar();
   await TypeOrmClient.sincronizar();
   await PostgresClient.obtener().query(
-    `TRUNCATE liquidaciones_productor, ventas, lotes, entradas_consignacion,
+    `TRUNCATE notificaciones, liquidaciones_productor, ventas, lotes, entradas_consignacion,
               productos_agricolas, productores, usuarios RESTART IDENTITY CASCADE`,
   );
   await PostgresClient.cerrar();

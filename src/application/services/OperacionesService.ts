@@ -1,5 +1,6 @@
 import type {
   EntradaConsignacion,
+  EstadoEntrada,
   LiquidacionProductor,
   TarimaLote,
   TipoPago,
@@ -8,6 +9,7 @@ import type {
 import type { IUnidadDeTrabajo, NuevoLote } from '../../domain/repositories/IUnidadDeTrabajo';
 import { calcularLiquidacion, calcularTotalVenta } from '../../domain/liquidacion';
 import type { IInvalidadorCache } from '../ports/IInvalidadorCache';
+import type { INotificador } from '../ports/INotificador';
 import { AppError } from '../errors';
 
 export interface DatosEntrada {
@@ -51,6 +53,7 @@ export class OperacionesService {
     private readonly unidadDeTrabajo: IUnidadDeTrabajo,
     private readonly invalidador: IInvalidadorCache,
     private readonly config: ConfigOperaciones,
+    private readonly notificador?: INotificador,
   ) {}
 
   /** Registra una entrada de consignación junto con todos sus lotes. */
@@ -118,6 +121,7 @@ export class OperacionesService {
    * Bloquea la entrada y sus lotes para que no entren ventas ni otra liquidación mientras se calcula.
    */
   async liquidar(datos: DatosLiquidacion): Promise<LiquidacionProductor> {
+    let previo: { productorId: number; estado: EstadoEntrada } | null = null;
     const liquidacion = await this.unidadDeTrabajo.ejecutar(async (tx) => {
       const entrada = await tx.bloquearEntrada(datos.entradaId);
       if (!entrada) throw new AppError(404, 'Entrada no encontrada');
@@ -148,9 +152,25 @@ export class OperacionesService {
         ...calculo,
       });
       await tx.marcarEntradaLiquidada(entrada.id);
+      previo = { productorId: entrada.productorId, estado: entrada.estado };
       return creada;
     });
     await this.invalidador.invalidar(['liquidacionproductores', 'entradaconsignaciones']);
+    if (previo && this.notificador) {
+      const { productorId, estado } = previo;
+      try {
+        await this.notificador.notificarCambioEstado({
+          entradaId: liquidacion.entradaId,
+          productorId,
+          estadoAnterior: estado,
+          estadoNuevo: 'Liquidada_Productor',
+          actorId: null,
+          ocurridoEn: new Date().toISOString(),
+        });
+      } catch {
+        /* la liquidación ya quedó confirmada */
+      }
+    }
     return liquidacion;
   }
 }

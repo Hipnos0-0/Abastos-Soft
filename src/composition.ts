@@ -14,6 +14,12 @@ import { CrudService } from './application/services/CrudService';
 import { OperacionesService } from './application/services/OperacionesService';
 import { InvalidadorCache } from './infrastructure/cache/InvalidadorCache';
 import { UnidadDeTrabajoTypeOrm } from './infrastructure/orm/UnidadDeTrabajoTypeOrm';
+import { EstadoEntradaService } from './application/services/EstadoEntradaService';
+import { GenerarNotificaciones } from './application/services/GenerarNotificaciones';
+import { NotificacionesService } from './application/services/NotificacionesService';
+import { NotificacionRepositoryTypeOrm } from './infrastructure/orm/NotificacionRepositoryTypeOrm';
+import { DestinatariosPostgres } from './infrastructure/repositories/DestinatariosPostgres';
+import { ColaNotificaciones } from './infrastructure/queue/ColaNotificaciones';
 import { env } from './config/env';
 import { TypeOrmCrudRepository } from './infrastructure/orm/TypeOrmCrudRepository';
 import {
@@ -74,11 +80,30 @@ export const liquidacionService = new CrudService<LiquidacionProductor>(
   'Liquidación',
 );
 
+// --- e3.1: notificaciones asíncronas (BullMQ) y máquina de estados ---
+const notificacionRepository = new NotificacionRepositoryTypeOrm();
+const generarNotificaciones = new GenerarNotificaciones(
+  new DestinatariosPostgres(),
+  notificacionRepository,
+);
+export const colaNotificaciones = new ColaNotificaciones((evento) =>
+  generarNotificaciones.ejecutar(evento),
+);
+export const notificacionesService = new NotificacionesService(notificacionRepository);
+
 // --- e2.2: operaciones transaccionales (QueryRunner, bloqueos y comisión configurable) ---
+const unidadDeTrabajo = new UnidadDeTrabajoTypeOrm();
+const invalidadorCache = new InvalidadorCache();
 export const operacionesService = new OperacionesService(
-  new UnidadDeTrabajoTypeOrm(),
-  new InvalidadorCache(),
+  unidadDeTrabajo,
+  invalidadorCache,
   { comisionPorDefecto: env.comisionBodegaPorcentaje },
+  colaNotificaciones,
+);
+export const estadoEntradaService = new EstadoEntradaService(
+  unidadDeTrabajo,
+  invalidadorCache,
+  colaNotificaciones,
 );
 
 export { ventaRepository, clienteRepository };

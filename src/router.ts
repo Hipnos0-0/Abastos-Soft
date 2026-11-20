@@ -6,6 +6,8 @@ import * as clientesRoutes from './routes/clientes.routes';
 import * as authRoutes from './interface/routes/auth.routes';
 import * as sistemaRoutes from './interface/routes/sistema.routes';
 import * as recursosRoutes from './interface/routes/recursos.routes';
+import * as estadosRoutes from './interface/routes/estados.routes';
+import * as notificacionesRoutes from './interface/routes/notificaciones.routes';
 import * as operacionesRoutes from './interface/routes/operaciones.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
@@ -41,6 +43,21 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     if (path === '/api/v1/auth/me' && method === 'GET') return await authRoutes.me(req, res);
     if (path === '/api/v1/usuarios' && method === 'GET')
       return await authRoutes.listarUsuarios(req, res);
+
+    // --- API v1: máquina de estados y notificaciones (e3.1) ---
+    if (
+      path.startsWith('/api/v1/') &&
+      ((await estadosRoutes.manejarEstado(req, res, path, method ?? '')) ||
+        (await notificacionesRoutes.manejarNotificaciones(
+          req,
+          res,
+          path,
+          method ?? '',
+          parsedUrl.searchParams,
+        )))
+    ) {
+      return;
+    }
 
     // --- API v1: operaciones transaccionales (e2.2) ---
     if (
