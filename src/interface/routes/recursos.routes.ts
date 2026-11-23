@@ -236,3 +236,16 @@ export async function manejarRecurso(
   }
   return true;
 }
+
+/**
+ * Catálogo público de productos (solo lectura, sin autenticación): expone únicamente el catálogo
+ * de productos agrícolas paginado para consulta de precios de referencia y disponibilidad.
+ */
+export async function catalogoPublicoProductos(
+  res: ServerResponse,
+  consulta: URLSearchParams,
+): Promise<void> {
+  const recurso = POR_RUTA.get('productoagricolas');
+  if (!recurso) throw new AppError(404, 'Recurso no encontrado');
+  enviarJson(res, 200, await recurso.listar(construirConsulta(recurso.consulta, consulta)));
+}

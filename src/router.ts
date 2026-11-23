@@ -82,6 +82,11 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
       return;
     }
 
+    // --- API v1: catálogo público de productos (solo lectura) ---
+    if (path === '/api/v1/productos' && method === 'GET') {
+      return await recursosRoutes.catalogoPublicoProductos(res, parsedUrl.searchParams);
+    }
+
     // --- API v1: entidades de negocio (e1.2) ---
     if (
       path.startsWith('/api/v1/') &&

@@ -44,6 +44,10 @@ export const env = {
     backoffMs: entero('NOTIF_BACKOFF_MS', 1000),
     concurrencia: entero('NOTIF_CONCURRENCIA', 5),
   },
+  loginLimite: {
+    maxIntentos: entero('LOGIN_MAX_INTENTOS', 5),
+    ventanaSegundos: entero('LOGIN_VENTANA_SEGUNDOS', 60),
+  },
   jwt: {
     secret: requerida('JWT_SECRET'),
     refreshSecret: requerida('JWT_REFRESH_SECRET'),

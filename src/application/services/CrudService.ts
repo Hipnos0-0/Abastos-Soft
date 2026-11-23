@@ -7,6 +7,7 @@ export interface Pagina<T> {
   limit: number;
   total: number;
   totalPages: number;
+  pagination: { page: number; limit: number; total: number; totalPages: number };
 }
 
 export interface ConsultaPaginada {
@@ -32,7 +33,8 @@ export class CrudService<T extends { id: number }> {
       ordenarPor: consulta.ordenarPor,
       orden: consulta.orden,
     });
-    return { data, page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) };
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+    return { data, page, limit, total, totalPages, pagination: { page, limit, total, totalPages } };
   }
 
   async obtener(id: number): Promise<T> {
