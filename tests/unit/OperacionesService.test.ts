@@ -6,6 +6,7 @@ import type {
   TarimaLote,
   VentaMayoreo,
 } from '../../src/domain/entities/Negocio';
+import type { Traza } from '../../src/domain/entities/Trazabilidad';
 import type {
   ITransaccionNegocio,
   IUnidadDeTrabajo,
@@ -23,6 +24,7 @@ class TransaccionEnMemoria implements ITransaccionNegocio {
   lotes: TarimaLote[] = [];
   ventas: VentaMayoreo[] = [];
   liquidaciones: LiquidacionProductor[] = [];
+  trazas: Traza[] = [];
 
   async crearEntrada(d: NuevaEntrada): Promise<EntradaConsignacion> {
     const e: EntradaConsignacion = {
@@ -83,6 +85,9 @@ class TransaccionEnMemoria implements ITransaccionNegocio {
     };
     this.liquidaciones.push(l);
     return l;
+  }
+  async registrarTraza(t: Traza): Promise<void> {
+    this.trazas.push(t);
   }
   async marcarEntradaLiquidada(id: number): Promise<void> {
     const e = this.entradas.find((x) => x.id === id);
@@ -263,5 +268,126 @@ describe('OperacionesService', () => {
         servicio.liquidar({ entradaId: 1, mermas: 0, anticipos: 0 }),
       ).rejects.toMatchObject({ status: 422 });
     });
+  });
+});
+
+describe('OperacionesService: trazabilidad y proyección (e3.2)', () => {
+  const actor = { actorId: 7, ip: '10.0.0.5' };
+
+  function conProyeccion(falla = false) {
+    const tx = new TransaccionEnMemoria();
+    const uow: IUnidadDeTrabajo = { ejecutar: (trabajo) => trabajo(tx) };
+    const refrescarEntrada = jest.fn().mockImplementation(async () => {
+      if (falla) throw new Error('proyección caída');
+    });
+    const servicio = new OperacionesService(
+      uow,
+      { invalidar: jest.fn().mockResolvedValue(undefined) },
+      { comisionPorDefecto: 10 },
+      undefined,
+      { refrescarEntrada, reconstruir: jest.fn(), listar: jest.fn() },
+    );
+    return { servicio, tx, refrescarEntrada };
+  }
+
+  it('registrar una entrada deja bitácora y evento con usuario e IP', async () => {
+    const { servicio, tx } = conProyeccion();
+    const e = await servicio.registrarEntrada(
+      { productorId: 3, observaciones: null, lotes: [lote, lote] },
+      actor,
+    );
+    expect(tx.trazas).toHaveLength(1);
+    expect(tx.trazas[0]).toMatchObject({
+      entidad: 'EntradaConsignacion',
+      entidadId: e.id,
+      accion: 'CREAR',
+      previo: null,
+      posterior: { estado: 'En_Anden', productorId: 3, lotes: 2 },
+      actorId: 7,
+      ip: '10.0.0.5',
+      evento: { tipo: 'entrada.registrada', datos: { entradaId: e.id, totalCajas: 20 } },
+    });
+  });
+
+  it('sin contexto, el actor queda vacío pero la traza se guarda', async () => {
+    const { servicio, tx } = conProyeccion();
+    await servicio.registrarEntrada({ productorId: 1, observaciones: null, lotes: [lote] });
+    expect(tx.trazas[0]).toMatchObject({ actorId: null, ip: null });
+  });
+
+  it('una venta registra su traza y refresca la proyección de su entrada', async () => {
+    const { servicio, tx, refrescarEntrada } = conProyeccion();
+    const e = await servicio.registrarEntrada({
+      productorId: 1,
+      observaciones: null,
+      lotes: [lote],
+    });
+    await servicio.registrarVenta(
+      { tarimaLoteId: tx.lotes[0]!.id, cantidadCajas: 4, tipoPago: 'contado', clienteNombre: null },
+      actor,
+    );
+    const traza = tx.trazas.at(-1)!;
+    expect(traza).toMatchObject({
+      entidad: 'VentaMayoreo',
+      accion: 'CREAR',
+      actorId: 7,
+      evento: {
+        tipo: 'venta.registrada',
+        datos: { entradaId: e.id, cantidadCajas: 4, cajasRestantes: 6 },
+      },
+    });
+    expect(refrescarEntrada).toHaveBeenLastCalledWith(e.id);
+  });
+
+  it('una venta rechazada no deja ninguna traza', async () => {
+    const { servicio, tx } = conProyeccion();
+    await servicio.registrarEntrada({ productorId: 1, observaciones: null, lotes: [lote] });
+    const antes = tx.trazas.length;
+    await expect(
+      servicio.registrarVenta(
+        {
+          tarimaLoteId: tx.lotes[0]!.id,
+          cantidadCajas: 999,
+          tipoPago: 'contado',
+          clienteNombre: null,
+        },
+        actor,
+      ),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(tx.trazas).toHaveLength(antes);
+  });
+
+  it('liquidar registra la liquidación y el cambio de estado con previo y posterior', async () => {
+    const { servicio, tx } = conProyeccion();
+    const e = await servicio.registrarEntrada({
+      productorId: 1,
+      observaciones: null,
+      lotes: [lote],
+    });
+    await servicio.registrarVenta(
+      { tarimaLoteId: tx.lotes[0]!.id, cantidadCajas: 5, tipoPago: 'contado', clienteNombre: null },
+      actor,
+    );
+    await servicio.liquidar({ entradaId: e.id, mermas: 0, anticipos: 0 }, actor);
+    const [liq, estado] = tx.trazas.slice(-2);
+    expect(liq).toMatchObject({ entidad: 'LiquidacionProductor', accion: 'CREAR' });
+    expect(estado).toMatchObject({
+      entidad: 'EntradaConsignacion',
+      accion: 'CAMBIAR_ESTADO',
+      previo: { estado: 'En_Anden' },
+      posterior: { estado: 'Liquidada_Productor' },
+      evento: { tipo: 'entrada.estado_cambiado' },
+    });
+  });
+
+  it('si la proyección falla, la operación igual se confirma', async () => {
+    const { servicio, tx } = conProyeccion(true);
+    const e = await servicio.registrarEntrada({
+      productorId: 1,
+      observaciones: null,
+      lotes: [lote],
+    });
+    expect(e.id).toBeGreaterThan(0);
+    expect(tx.trazas).toHaveLength(1);
   });
 });

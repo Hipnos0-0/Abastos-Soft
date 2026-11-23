@@ -6,6 +6,7 @@ import type {
   TipoPago,
   VentaMayoreo,
 } from '../entities/Negocio';
+import type { Traza } from '../entities/Trazabilidad';
 
 export interface NuevaEntrada {
   productorId: number;
@@ -57,6 +58,8 @@ export interface ITransaccionNegocio {
   crearVenta(datos: NuevaVenta): Promise<VentaMayoreo>;
   crearLiquidacion(datos: NuevaLiquidacion): Promise<LiquidacionProductor>;
   marcarEntradaLiquidada(id: number): Promise<void>;
+  /** Bitácora de auditoría + evento de dominio, en la misma transacción que el cambio. */
+  registrarTraza(traza: Traza): Promise<void>;
 }
 
 /** Unidad de trabajo: todo lo que ocurre en `trabajo` se confirma junto o se revierte junto. */
@@ -69,6 +72,7 @@ export interface ITransaccionEstados {
   bloquearEntrada(id: number): Promise<EntradaConsignacion | null>;
   actualizarEstadoEntrada(id: number, estado: EstadoEntrada): Promise<void>;
   existeLiquidacion(entradaId: number): Promise<boolean>;
+  registrarTraza(traza: Traza): Promise<void>;
 }
 
 export interface IUnidadDeTrabajoEstados {

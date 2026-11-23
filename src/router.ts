@@ -8,6 +8,7 @@ import * as sistemaRoutes from './interface/routes/sistema.routes';
 import * as recursosRoutes from './interface/routes/recursos.routes';
 import * as estadosRoutes from './interface/routes/estados.routes';
 import * as notificacionesRoutes from './interface/routes/notificaciones.routes';
+import * as trazabilidadRoutes from './interface/routes/trazabilidad.routes';
 import * as operacionesRoutes from './interface/routes/operaciones.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
@@ -55,6 +56,20 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
           method ?? '',
           parsedUrl.searchParams,
         )))
+    ) {
+      return;
+    }
+
+    // --- API v1: auditoría, eventos y proyección CQRS (e3.2) ---
+    if (
+      path.startsWith('/api/v1/') &&
+      (await trazabilidadRoutes.manejarTrazabilidad(
+        req,
+        res,
+        path,
+        method ?? '',
+        parsedUrl.searchParams,
+      ))
     ) {
       return;
     }

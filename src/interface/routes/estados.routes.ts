@@ -4,6 +4,7 @@ import { ESTADOS_ENTRADA, type EstadoEntrada } from '../../domain/entities/Negoc
 import { ROLES_POR_DESTINO, RUTA_A_ESTADO } from '../../domain/maquinaEstados';
 import { enviarJson, leerJson } from '../http/respuestas';
 import { validar } from '../http/dto';
+import { ipDe } from '../http/cliente';
 import { autenticar, requerirRol } from '../middlewares/auth';
 import { estadoEntradaService } from '../../composition';
 
@@ -42,6 +43,10 @@ export async function manejarEstado(
     enviarJson(res, 404, { error: 'Entrada no encontrada' });
     return true;
   }
-  enviarJson(res, 200, await estadoEntradaService.cambiarEstado(id, destino, usuario.id)); // 404, 422
+  enviarJson(
+    res,
+    200,
+    await estadoEntradaService.cambiarEstado(id, destino, usuario.id, ipDe(req)),
+  ); // 404, 422
   return true;
 }

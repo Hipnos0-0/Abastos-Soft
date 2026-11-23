@@ -11,6 +11,7 @@ import type {
   NuevaVenta,
   NuevoLote,
 } from '../../domain/repositories/IUnidadDeTrabajo';
+import type { Traza } from '../../domain/entities/Trazabilidad';
 import { traducirErrorPostgres } from './errores';
 import {
   EntradaConsignacionSchema,
@@ -114,6 +115,20 @@ class TransaccionTypeOrm implements ITransaccionNegocio, ITransaccionEstados {
 
   async existeLiquidacion(entradaId: number): Promise<boolean> {
     return this.manager.getRepository(LiquidacionProductorSchema).exists({ where: { entradaId } });
+  }
+
+  async registrarTraza(t: Traza): Promise<void> {
+    const json = (valor: unknown): string | null => (valor === null ? null : JSON.stringify(valor));
+    await this.manager.query(
+      `INSERT INTO audit_logs (usuario_id, ip, entidad, entidad_id, accion, estado_previo, estado_posterior)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb)`,
+      [t.actorId, t.ip, t.entidad, t.entidadId, t.accion, json(t.previo), json(t.posterior)],
+    );
+    await this.manager.query(
+      `INSERT INTO eventos_dominio (tipo, agregado, agregado_id, datos, usuario_id)
+       VALUES ($1, $2, $3, $4::jsonb, $5)`,
+      [t.evento.tipo, t.entidad, t.entidadId, JSON.stringify(t.evento.datos), t.actorId],
+    );
   }
 
   async marcarEntradaLiquidada(id: number): Promise<void> {

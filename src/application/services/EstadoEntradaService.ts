@@ -4,6 +4,7 @@ import { siguienteEstado, transicionValida } from '../../domain/maquinaEstados';
 import { AppError } from '../errors';
 import type { IInvalidadorCache } from '../ports/IInvalidadorCache';
 import type { INotificador } from '../ports/INotificador';
+import type { IProyeccion } from '../ports/ITrazabilidad';
 
 export type EntradaConTransicion = EntradaConsignacion & { estadoAnterior: EstadoEntrada };
 
@@ -17,12 +18,14 @@ export class EstadoEntradaService {
     private readonly unidadDeTrabajo: IUnidadDeTrabajoEstados,
     private readonly invalidador: IInvalidadorCache,
     private readonly notificador: INotificador,
+    private readonly proyeccion?: IProyeccion,
   ) {}
 
   async cambiarEstado(
     entradaId: number,
     destino: EstadoEntrada,
     actorId: number | null,
+    ip: string | null = null,
   ): Promise<EntradaConTransicion> {
     const resultado = await this.unidadDeTrabajo.ejecutar(async (tx) => {
       const entrada = await tx.bloquearEntrada(entradaId);
@@ -48,10 +51,33 @@ export class EstadoEntradaService {
       }
 
       await tx.actualizarEstadoEntrada(entrada.id, destino);
+      await tx.registrarTraza({
+        entidad: 'EntradaConsignacion',
+        entidadId: entrada.id,
+        accion: 'CAMBIAR_ESTADO',
+        previo: { estado: estadoAnterior },
+        posterior: { estado: destino },
+        actorId,
+        ip,
+        evento: {
+          tipo: 'entrada.estado_cambiado',
+          datos: {
+            entradaId: entrada.id,
+            productorId: entrada.productorId,
+            estadoAnterior,
+            estadoNuevo: destino,
+          },
+        },
+      });
       return { ...entrada, estado: destino, estadoAnterior };
     });
 
     await this.invalidador.invalidar(['entradaconsignaciones']);
+    try {
+      await this.proyeccion?.refrescarEntrada(resultado.id);
+    } catch {
+      /* la proyección se corrige en el siguiente cambio o al reconstruirla */
+    }
     try {
       await this.notificador.notificarCambioEstado({
         entradaId: resultado.id,

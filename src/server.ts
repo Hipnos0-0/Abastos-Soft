@@ -6,12 +6,13 @@ import { env } from './config/env';
 import { migrar } from './infrastructure/database/migrar';
 import { PostgresClient } from './infrastructure/database/PostgresClient';
 import { TypeOrmClient } from './infrastructure/orm/TypeOrmClient';
-import { colaNotificaciones } from './composition';
+import { colaNotificaciones, proyeccion } from './composition';
 
 async function iniciarPrimario(): Promise<void> {
   try {
     await migrar();
     await TypeOrmClient.sincronizar();
+    console.log(`Proyección de entradas lista (${await proyeccion.reconstruir()} filas)`);
     console.log('Migraciones aplicadas');
   } catch (err) {
     console.warn('No se pudo migrar la BD (¿docker compose up -d?):', (err as Error).message);

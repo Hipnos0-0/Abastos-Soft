@@ -19,6 +19,9 @@ import { GenerarNotificaciones } from './application/services/GenerarNotificacio
 import { NotificacionesService } from './application/services/NotificacionesService';
 import { NotificacionRepositoryTypeOrm } from './infrastructure/orm/NotificacionRepositoryTypeOrm';
 import { DestinatariosPostgres } from './infrastructure/repositories/DestinatariosPostgres';
+import { ConsultasService } from './application/services/ConsultasService';
+import { ProyeccionPostgres } from './infrastructure/repositories/ProyeccionPostgres';
+import { TrazabilidadPostgres } from './infrastructure/repositories/TrazabilidadPostgres';
 import { ColaNotificaciones } from './infrastructure/queue/ColaNotificaciones';
 import { env } from './config/env';
 import { TypeOrmCrudRepository } from './infrastructure/orm/TypeOrmCrudRepository';
@@ -91,6 +94,10 @@ export const colaNotificaciones = new ColaNotificaciones((evento) =>
 );
 export const notificacionesService = new NotificacionesService(notificacionRepository);
 
+// --- e3.2: auditoría inmutable, eventos de dominio y modelo de lectura (CQRS) ---
+export const proyeccion = new ProyeccionPostgres();
+export const consultasService = new ConsultasService(new TrazabilidadPostgres(), proyeccion);
+
 // --- e2.2: operaciones transaccionales (QueryRunner, bloqueos y comisión configurable) ---
 const unidadDeTrabajo = new UnidadDeTrabajoTypeOrm();
 const invalidadorCache = new InvalidadorCache();
@@ -99,11 +106,13 @@ export const operacionesService = new OperacionesService(
   invalidadorCache,
   { comisionPorDefecto: env.comisionBodegaPorcentaje },
   colaNotificaciones,
+  proyeccion,
 );
 export const estadoEntradaService = new EstadoEntradaService(
   unidadDeTrabajo,
   invalidadorCache,
   colaNotificaciones,
+  proyeccion,
 );
 
 export { ventaRepository, clienteRepository };

@@ -16,6 +16,8 @@ import {
   ventaActualizarDto,
   ventaCrearDto,
 } from '../http/dto-negocio';
+import { ipDe } from '../http/cliente';
+import type { ContextoActor } from '../../domain/entities/Trazabilidad';
 import { autenticar, requerirRol } from '../middlewares/auth';
 import { ventaOperacionDto } from '../http/dto-operaciones';
 import {
@@ -36,7 +38,7 @@ interface Recurso {
   escritura: Rol[];
   listar(consulta: ConsultaPaginada): Promise<Pagina<unknown>>;
   obtener(id: number): Promise<unknown>;
-  crear(cuerpo: unknown): Promise<unknown>;
+  crear(cuerpo: unknown, ctx: ContextoActor): Promise<unknown>;
   actualizar(id: number, cuerpo: unknown): Promise<unknown>;
   eliminar(id: number): Promise<void>;
 }
@@ -49,7 +51,7 @@ interface Definicion<T extends { id: number }> {
   crearDto: z.ZodType<Partial<T>>;
   actualizarDto: z.ZodType<Partial<T>>;
   /** Reemplaza la creación genérica (por ejemplo, por una operación transaccional). */
-  crear?: (cuerpo: unknown) => Promise<unknown>;
+  crear?: (cuerpo: unknown, ctx: ContextoActor) => Promise<unknown>;
   lectura: Rol[];
   escritura: Rol[];
 }
@@ -157,7 +159,8 @@ const RECURSOS: Recurso[] = [
     servicio: ventaService,
     crearDto: ventaCrearDto,
     // Vender siempre pasa por la operación transaccional: así no se puede vender más de lo que hay.
-    crear: (cuerpo) => operacionesService.registrarVenta(validar(ventaOperacionDto, cuerpo)),
+    crear: (cuerpo, ctx) =>
+      operacionesService.registrarVenta(validar(ventaOperacionDto, cuerpo), ctx),
     actualizarDto: ventaActualizarDto,
     lectura: [ADMIN, CAJERO],
     escritura: [ADMIN, CAJERO],
@@ -213,7 +216,8 @@ export async function manejarRecurso(
     if (metodo === 'GET') {
       enviarJson(res, 200, await recurso.listar(construirConsulta(recurso.consulta, consulta)));
     } else {
-      enviarJson(res, 201, await recurso.crear(await leerJson(req)));
+      const ctx: ContextoActor = { actorId: usuario.id, ip: ipDe(req) };
+      enviarJson(res, 201, await recurso.crear(await leerJson(req), ctx));
     }
     return true;
   }

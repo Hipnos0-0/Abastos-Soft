@@ -10,6 +10,8 @@ import type { IUnidadDeTrabajo, NuevoLote } from '../../domain/repositories/IUni
 import { calcularLiquidacion, calcularTotalVenta } from '../../domain/liquidacion';
 import type { IInvalidadorCache } from '../ports/IInvalidadorCache';
 import type { INotificador } from '../ports/INotificador';
+import type { IProyeccion } from '../ports/ITrazabilidad';
+import type { ContextoActor } from '../../domain/entities/Trazabilidad';
 import { AppError } from '../errors';
 
 export interface DatosEntrada {
@@ -37,6 +39,8 @@ export interface DatosLiquidacion {
   comisionPorcentaje?: number;
 }
 
+const SIN_ACTOR: ContextoActor = { actorId: null, ip: null };
+
 export type EntradaConLotes = EntradaConsignacion & { lotes: TarimaLote[] };
 export type VentaRegistrada = VentaMayoreo & { cajasRestantes: number };
 
@@ -54,10 +58,23 @@ export class OperacionesService {
     private readonly invalidador: IInvalidadorCache,
     private readonly config: ConfigOperaciones,
     private readonly notificador?: INotificador,
+    private readonly proyeccion?: IProyeccion,
   ) {}
 
+  /** Mantiene al día el modelo de lectura (CQRS). Si falla, el siguiente cambio lo corrige. */
+  private async refrescar(entradaId: number): Promise<void> {
+    try {
+      await this.proyeccion?.refrescarEntrada(entradaId);
+    } catch {
+      /* la operación ya quedó confirmada; la proyección se reconstruye al arrancar */
+    }
+  }
+
   /** Registra una entrada de consignación junto con todos sus lotes. */
-  async registrarEntrada(datos: DatosEntrada): Promise<EntradaConLotes> {
+  async registrarEntrada(
+    datos: DatosEntrada,
+    ctx: ContextoActor = SIN_ACTOR,
+  ): Promise<EntradaConLotes> {
     const resultado = await this.unidadDeTrabajo.ejecutar(async (tx) => {
       const entrada = await tx.crearEntrada({
         productorId: datos.productorId,
@@ -68,9 +85,32 @@ export class OperacionesService {
       for (const lote of datos.lotes) {
         lotes.push(await tx.crearLote(entrada.id, entrada.productorId, lote));
       }
+      const totalCajas = lotes.reduce((suma, l) => suma + l.cantidadCajas, 0);
+      await tx.registrarTraza({
+        entidad: 'EntradaConsignacion',
+        entidadId: entrada.id,
+        accion: 'CREAR',
+        previo: null,
+        posterior: {
+          estado: entrada.estado,
+          productorId: entrada.productorId,
+          lotes: lotes.length,
+        },
+        ...ctx,
+        evento: {
+          tipo: 'entrada.registrada',
+          datos: {
+            entradaId: entrada.id,
+            productorId: entrada.productorId,
+            lotes: lotes.length,
+            totalCajas,
+          },
+        },
+      });
       return { ...entrada, lotes };
     });
     await this.invalidador.invalidar(['entradaconsignaciones', 'tarimalotes']);
+    await this.refrescar(resultado.id);
     return resultado;
   }
 
@@ -78,7 +118,11 @@ export class OperacionesService {
    * Vende cajas de un lote. El lote se bloquea (SELECT ... FOR UPDATE), así que dos ventas
    * simultáneas del mismo lote se atienden una tras otra y nunca se vende más de lo que hay.
    */
-  async registrarVenta(datos: DatosVenta): Promise<VentaRegistrada> {
+  async registrarVenta(
+    datos: DatosVenta,
+    ctx: ContextoActor = SIN_ACTOR,
+  ): Promise<VentaRegistrada> {
+    let entradaId = 0;
     const venta = await this.unidadDeTrabajo.ejecutar(async (tx) => {
       const lote = await tx.bloquearLote(datos.tarimaLoteId);
       if (!lote) throw new AppError(404, 'Lote no encontrado');
@@ -110,9 +154,38 @@ export class OperacionesService {
         clienteNombre: datos.clienteNombre,
         fecha: datos.fecha,
       });
-      return { ...creada, cajasRestantes: disponibles - datos.cantidadCajas };
+      entradaId = lote.entradaId;
+      const cajasRestantes = disponibles - datos.cantidadCajas;
+      await tx.registrarTraza({
+        entidad: 'VentaMayoreo',
+        entidadId: creada.id,
+        accion: 'CREAR',
+        previo: null,
+        posterior: {
+          tarimaLoteId: lote.id,
+          entradaId: lote.entradaId,
+          cantidadCajas: datos.cantidadCajas,
+          precioUnitario: precio,
+          total: creada.total,
+          tipoPago: datos.tipoPago,
+        },
+        ...ctx,
+        evento: {
+          tipo: 'venta.registrada',
+          datos: {
+            ventaId: creada.id,
+            entradaId: lote.entradaId,
+            tarimaLoteId: lote.id,
+            cantidadCajas: datos.cantidadCajas,
+            total: creada.total,
+            cajasRestantes,
+          },
+        },
+      });
+      return { ...creada, cajasRestantes };
     });
     await this.invalidador.invalidar(['ventamayoreos']);
+    await this.refrescar(entradaId);
     return venta;
   }
 
@@ -120,7 +193,10 @@ export class OperacionesService {
    * Liquida a un productor: bruto vendido menos comisión de bodega, mermas y anticipos.
    * Bloquea la entrada y sus lotes para que no entren ventas ni otra liquidación mientras se calcula.
    */
-  async liquidar(datos: DatosLiquidacion): Promise<LiquidacionProductor> {
+  async liquidar(
+    datos: DatosLiquidacion,
+    ctx: ContextoActor = SIN_ACTOR,
+  ): Promise<LiquidacionProductor> {
     let previo: { productorId: number; estado: EstadoEntrada } | null = null;
     const liquidacion = await this.unidadDeTrabajo.ejecutar(async (tx) => {
       const entrada = await tx.bloquearEntrada(datos.entradaId);
@@ -129,6 +205,7 @@ export class OperacionesService {
         throw new AppError(409, 'La entrada ya fue liquidada');
       }
 
+      const estadoPrevio = entrada.estado; // se guarda antes de modificar nada
       await tx.bloquearLotesDeEntrada(entrada.id);
       const totalBruto = await tx.totalVendidoDeEntrada(entrada.id);
       if (totalBruto <= 0) throw new AppError(422, 'La entrada no tiene ventas que liquidar');
@@ -152,10 +229,46 @@ export class OperacionesService {
         ...calculo,
       });
       await tx.marcarEntradaLiquidada(entrada.id);
-      previo = { productorId: entrada.productorId, estado: entrada.estado };
+      await tx.registrarTraza({
+        entidad: 'LiquidacionProductor',
+        entidadId: creada.id,
+        accion: 'CREAR',
+        previo: null,
+        posterior: {
+          entradaId: entrada.id,
+          totalBruto: calculo.totalBruto,
+          comision: calculo.comision,
+          descuentos: calculo.descuentos,
+          totalNeto: calculo.totalNeto,
+        },
+        ...ctx,
+        evento: {
+          tipo: 'liquidacion.registrada',
+          datos: { liquidacionId: creada.id, entradaId: entrada.id, totalNeto: calculo.totalNeto },
+        },
+      });
+      await tx.registrarTraza({
+        entidad: 'EntradaConsignacion',
+        entidadId: entrada.id,
+        accion: 'CAMBIAR_ESTADO',
+        previo: { estado: estadoPrevio },
+        posterior: { estado: 'Liquidada_Productor' },
+        ...ctx,
+        evento: {
+          tipo: 'entrada.estado_cambiado',
+          datos: {
+            entradaId: entrada.id,
+            productorId: entrada.productorId,
+            estadoAnterior: estadoPrevio,
+            estadoNuevo: 'Liquidada_Productor',
+          },
+        },
+      });
+      previo = { productorId: entrada.productorId, estado: estadoPrevio };
       return creada;
     });
     await this.invalidador.invalidar(['liquidacionproductores', 'entradaconsignaciones']);
+    await this.refrescar(liquidacion.entradaId);
     if (previo && this.notificador) {
       const { productorId, estado } = previo;
       try {

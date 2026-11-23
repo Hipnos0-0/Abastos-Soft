@@ -16,6 +16,10 @@ export default async function globalSetup(): Promise<void> {
   if (existe.rowCount === 0) await admin.query(`CREATE DATABASE "${env.db.database}"`);
   await admin.end();
 
+  // La bitácora es inmutable (trigger): para empezar limpio se recrean sus tablas
+  await PostgresClient.obtener().query(
+    'DROP TABLE IF EXISTS audit_logs, eventos_dominio, proyeccion_entradas CASCADE',
+  );
   await migrar();
   await TypeOrmClient.sincronizar();
   await PostgresClient.obtener().query(

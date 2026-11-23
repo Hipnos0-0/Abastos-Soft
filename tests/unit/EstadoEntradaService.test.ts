@@ -3,6 +3,7 @@ import { EstadoEntradaService } from '../../src/application/services/EstadoEntra
 import type { INotificador } from '../../src/application/ports/INotificador';
 import type { EntradaConsignacion, EstadoEntrada } from '../../src/domain/entities/Negocio';
 import type { EventoEstadoEntrada } from '../../src/domain/entities/Notificacion';
+import type { Traza } from '../../src/domain/entities/Trazabilidad';
 import type {
   ITransaccionEstados,
   IUnidadDeTrabajoEstados,
@@ -24,6 +25,7 @@ class UoWFalsa implements IUnidadDeTrabajoEstados {
   entradas = new Map<number, EntradaConsignacion>();
   liquidaciones = new Set<number>();
   fallarAlConfirmar = false;
+  trazas: Traza[] = [];
 
   async ejecutar<T>(trabajo: (tx: ITransaccionEstados) => Promise<T>): Promise<T> {
     const copia = new Map([...this.entradas].map(([k, v]) => [k, { ...v }]));
@@ -34,9 +36,14 @@ class UoWFalsa implements IUnidadDeTrabajoEstados {
         if (e) e.estado = estado;
       },
       existeLiquidacion: async (id) => this.liquidaciones.has(id),
+      registrarTraza: async (t) => {
+        pendientes.push(t);
+      },
     };
+    const pendientes: Traza[] = [];
     const resultado = await trabajo(tx);
     if (this.fallarAlConfirmar) throw new Error('commit falló');
+    this.trazas.push(...pendientes);
     this.entradas = copia; // "commit": si trabajo lanza, no se llega aquí (rollback)
     return resultado;
   }
@@ -142,5 +149,46 @@ describe('EstadoEntradaService', () => {
     const r = await roto.cambiarEstado(1, 'Pesada_Aprobada', 1);
     expect(r.estado).toBe('Pesada_Aprobada');
     expect(uow.entradas.get(1)?.estado).toBe('Pesada_Aprobada');
+  });
+
+  it('registra la traza con estado previo y posterior, usuario e IP', async () => {
+    uow.entradas.set(1, entrada('En_Anden'));
+    await servicio.cambiarEstado(1, 'Pesada_Aprobada', 5, '192.168.1.9');
+    expect(uow.trazas).toHaveLength(1);
+    expect(uow.trazas[0]).toMatchObject({
+      entidad: 'EntradaConsignacion',
+      entidadId: 1,
+      accion: 'CAMBIAR_ESTADO',
+      previo: { estado: 'En_Anden' },
+      posterior: { estado: 'Pesada_Aprobada' },
+      actorId: 5,
+      ip: '192.168.1.9',
+      evento: {
+        tipo: 'entrada.estado_cambiado',
+        datos: { estadoAnterior: 'En_Anden', estadoNuevo: 'Pesada_Aprobada' },
+      },
+    });
+  });
+
+  it('una transición rechazada o revertida no deja traza', async () => {
+    uow.entradas.set(1, entrada('En_Anden'));
+    await servicio.cambiarEstado(1, 'Vendida_Total', 1).catch(() => undefined);
+    uow.fallarAlConfirmar = true;
+    await servicio.cambiarEstado(1, 'Pesada_Aprobada', 1).catch(() => undefined);
+    expect(uow.trazas).toHaveLength(0);
+  });
+
+  it('refresca la proyección de lectura tras confirmar, y tolera que falle', async () => {
+    uow.entradas.set(1, entrada('En_Anden'));
+    const refrescarEntrada = jest.fn().mockRejectedValue(new Error('caída'));
+    const conProyeccion = new EstadoEntradaService(
+      uow,
+      { invalidar: async () => undefined },
+      notificador,
+      { refrescarEntrada, reconstruir: jest.fn(), listar: jest.fn() },
+    );
+    const r = await conProyeccion.cambiarEstado(1, 'Pesada_Aprobada', 1);
+    expect(r.estado).toBe('Pesada_Aprobada');
+    expect(refrescarEntrada).toHaveBeenCalledWith(1);
   });
 });
