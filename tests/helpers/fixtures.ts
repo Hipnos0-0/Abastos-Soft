@@ -53,11 +53,12 @@ export async function crearEntradaConLote(
   productoId: number,
   cantidadCajas: number,
   precioUnitario: number | null = 100,
+  pesoKg: number | null = null,
 ): Promise<EntradaCreada> {
   const r = await api()
     .post('/api/v1/entradas')
     .set(conToken(token))
-    .send({ productorId, lotes: [{ productoId, cantidadCajas, precioUnitario }] });
+    .send({ productorId, lotes: [{ productoId, cantidadCajas, precioUnitario, pesoKg }] });
   if (r.status !== 201) throw new Error(`No se pudo crear la entrada: ${r.status} ${r.text}`);
   return r.body as EntradaCreada;
 }

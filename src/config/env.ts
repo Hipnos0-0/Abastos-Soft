@@ -1,3 +1,5 @@
+import os from 'node:os';
+
 function requerida(nombre: string): string {
   const valor = process.env[nombre];
   if (!valor) throw new Error(`Falta la variable de entorno ${nombre}`);
@@ -26,6 +28,9 @@ function entero(nombre: string, porDefecto: number): number {
   return valor;
 }
 
+/** Hilos del pool de reportes: uno menos que los núcleos (mínimo 1, máximo 4) salvo que se indique. */
+const hilosPorDefecto = Math.max(1, Math.min(4, os.cpus().length - 1));
+
 export const env = {
   port: Number(process.env.PORT ?? 3000),
   db: {
@@ -38,6 +43,13 @@ export const env = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   /** Comisión que cobra la bodega por defecto (%). Cada liquidación puede indicar otra. */
   comisionBodegaPorcentaje: porcentaje('COMISION_BODEGA_PORCENTAJE', 10),
+  /** Reportes analíticos: límites, caché y pool de Worker Threads. */
+  reportes: {
+    maxVentas: entero('REPORTES_MAX_VENTAS', 100_000),
+    cacheTtlSegundos: entero('REPORTES_CACHE_TTL_SEGUNDOS', 60),
+    hilos: entero('REPORTES_HILOS', hilosPorDefecto),
+    timeoutMs: entero('REPORTES_TIMEOUT_MS', 60_000),
+  },
   /** Cola asíncrona de notificaciones (BullMQ sobre Redis). */
   notificaciones: {
     intentos: entero('NOTIF_INTENTOS', 5),

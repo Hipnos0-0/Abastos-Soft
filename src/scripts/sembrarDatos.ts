@@ -14,9 +14,11 @@ async function main(): Promise<void> {
     INSERT INTO entradas_consignacion (productor_id)
     SELECT p.id FROM productores p CROSS JOIN generate_series(1, 10)`);
   await db.query(`
-    INSERT INTO lotes (entrada_id, producto_id, productor_id, cantidad_cajas, frescura)
-    SELECT e.id, p.id, e.productor_id, 1 + floor(random() * 99)::int, 1 + floor(random() * 4)::int
+    INSERT INTO lotes (entrada_id, producto_id, productor_id, cantidad_cajas, peso_kg, frescura)
+    SELECT e.id, p.id, e.productor_id, c.cajas, round((c.cajas * (8 + random() * 12))::numeric, 2),
+           1 + floor(random() * 4)::int
     FROM entradas_consignacion e CROSS JOIN productos_agricolas p
+    CROSS JOIN LATERAL (SELECT 1 + floor(random() * 99)::int + 0 * e.id * p.id AS cajas) c
     WHERE random() < 0.6`);
   await db.query('ANALYZE productores');
   await db.query('ANALYZE lotes');

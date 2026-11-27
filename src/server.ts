@@ -6,12 +6,13 @@ import { env } from './config/env';
 import { migrar } from './infrastructure/database/migrar';
 import { PostgresClient } from './infrastructure/database/PostgresClient';
 import { TypeOrmClient } from './infrastructure/orm/TypeOrmClient';
-import { colaNotificaciones, proyeccion } from './composition';
+import { colaNotificaciones, procesadorReportes, proyeccion } from './composition';
 
 async function iniciarPrimario(): Promise<void> {
   try {
     await migrar();
     await TypeOrmClient.sincronizar();
+    // Modelo de lectura (CQRS): se reconstruye al arrancar para incluir datos anteriores
     console.log(`Proyección de entradas lista (${await proyeccion.reconstruir()} filas)`);
     console.log('Migraciones aplicadas');
   } catch (err) {
@@ -42,10 +43,12 @@ function iniciarWorker(): void {
   function apagarOrdenadamente(señal: string): void {
     console.log(`Worker ${process.pid} recibió ${señal}. Cerrando conexiones en curso...`);
     server.close(() => {
-      void colaNotificaciones.cerrar().finally(() => {
-        console.log(`Worker ${process.pid} cerrado correctamente.`);
-        process.exit(0);
-      });
+      void Promise.allSettled([colaNotificaciones.cerrar(), procesadorReportes.cerrar()]).finally(
+        () => {
+          console.log(`Worker ${process.pid} cerrado correctamente.`);
+          process.exit(0);
+        },
+      );
     });
     setTimeout(() => process.exit(1), 10000).unref();
   }

@@ -9,6 +9,7 @@ import * as recursosRoutes from './interface/routes/recursos.routes';
 import * as estadosRoutes from './interface/routes/estados.routes';
 import * as notificacionesRoutes from './interface/routes/notificaciones.routes';
 import * as trazabilidadRoutes from './interface/routes/trazabilidad.routes';
+import * as reportesV1Routes from './interface/routes/reportes.routes';
 import * as operacionesRoutes from './interface/routes/operaciones.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
@@ -70,6 +71,14 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
         method ?? '',
         parsedUrl.searchParams,
       ))
+    ) {
+      return;
+    }
+
+    // --- API v1: reportes analíticos y exportación (e4.1) ---
+    if (
+      path.startsWith('/api/v1/reportes/') &&
+      (await reportesV1Routes.manejarReportes(req, res, path, method ?? '', parsedUrl.searchParams))
     ) {
       return;
     }

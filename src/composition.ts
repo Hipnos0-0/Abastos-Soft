@@ -20,6 +20,10 @@ import { NotificacionesService } from './application/services/NotificacionesServ
 import { NotificacionRepositoryTypeOrm } from './infrastructure/orm/NotificacionRepositoryTypeOrm';
 import { DestinatariosPostgres } from './infrastructure/repositories/DestinatariosPostgres';
 import { ConsultasService } from './application/services/ConsultasService';
+import { ReportesService } from './application/services/ReportesService';
+import { ReportesPostgres } from './infrastructure/repositories/ReportesPostgres';
+import { ReportesCache } from './infrastructure/cache/ReportesCache';
+import { ProcesadorReportes } from './infrastructure/workers/ProcesadorReportes';
 import { ProyeccionPostgres } from './infrastructure/repositories/ProyeccionPostgres';
 import { TrazabilidadPostgres } from './infrastructure/repositories/TrazabilidadPostgres';
 import { ColaNotificaciones } from './infrastructure/queue/ColaNotificaciones';
@@ -116,3 +120,16 @@ export const estadoEntradaService = new EstadoEntradaService(
 );
 
 export { ventaRepository, clienteRepository };
+
+// --- e4.1: reportes analíticos (SQL agregado, caché Redis y Worker Threads) ---
+export const procesadorReportes = new ProcesadorReportes(
+  env.reportes.hilos,
+  env.reportes.timeoutMs,
+);
+export const reportesService = new ReportesService(
+  new ReportesPostgres(),
+  new ReportesCache(env.reportes.cacheTtlSegundos),
+  procesadorReportes,
+  env.comisionBodegaPorcentaje,
+  env.reportes.maxVentas,
+);
