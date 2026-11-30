@@ -11,6 +11,7 @@ import * as notificacionesRoutes from './interface/routes/notificaciones.routes'
 import * as trazabilidadRoutes from './interface/routes/trazabilidad.routes';
 import * as reportesV1Routes from './interface/routes/reportes.routes';
 import * as operacionesRoutes from './interface/routes/operaciones.routes';
+import * as docsRoutes from './interface/routes/docs.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
 
@@ -35,6 +36,9 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
   const method = req.method;
 
   try {
+    // --- Documentación OpenAPI / Swagger UI (e4.2) ---
+    if (path.startsWith('/api/docs') && docsRoutes.manejarDocs(req, res, path)) return;
+
     // --- API v1: salud y autenticación (e1.1) ---
     if (path === '/api/v1/health' && method === 'GET') return await sistemaRoutes.health(req, res);
     if (path === '/api/v1/auth/register' && method === 'POST')

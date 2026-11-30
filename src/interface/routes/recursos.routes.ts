@@ -36,6 +36,8 @@ interface Recurso {
   consulta: DefConsulta;
   lectura: Rol[];
   escritura: Rol[];
+  crearDto: z.ZodType;
+  actualizarDto: z.ZodType;
   listar(consulta: ConsultaPaginada): Promise<Pagina<unknown>>;
   obtener(id: number): Promise<unknown>;
   crear(cuerpo: unknown, ctx: ContextoActor): Promise<unknown>;
@@ -52,6 +54,8 @@ interface Definicion<T extends { id: number }> {
   actualizarDto: z.ZodType<Partial<T>>;
   /** Reemplaza la creación genérica (por ejemplo, por una operación transaccional). */
   crear?: (cuerpo: unknown, ctx: ContextoActor) => Promise<unknown>;
+  /** Esquema del cuerpo que realmente acepta `crear` (para la documentación OpenAPI). */
+  cuerpoDocumentado?: z.ZodType;
   lectura: Rol[];
   escritura: Rol[];
 }
@@ -63,6 +67,8 @@ function definir<T extends { id: number }>(d: Definicion<T>): Recurso {
     consulta: d.consulta,
     lectura: d.lectura,
     escritura: d.escritura,
+    crearDto: d.cuerpoDocumentado ?? d.crearDto,
+    actualizarDto: d.actualizarDto,
     listar: (consulta) => d.servicio.listar(consulta),
     obtener: (id) => d.servicio.obtener(id),
     crear: d.crear ?? ((cuerpo) => d.servicio.crear(validar(d.crearDto, cuerpo))),
@@ -161,6 +167,7 @@ const RECURSOS: Recurso[] = [
     // Vender siempre pasa por la operación transaccional: así no se puede vender más de lo que hay.
     crear: (cuerpo, ctx) =>
       operacionesService.registrarVenta(validar(ventaOperacionDto, cuerpo), ctx),
+    cuerpoDocumentado: ventaOperacionDto,
     actualizarDto: ventaActualizarDto,
     lectura: [ADMIN, CAJERO],
     escritura: [ADMIN, CAJERO],
@@ -183,6 +190,29 @@ const RECURSOS: Recurso[] = [
     escritura: [ADMIN],
   }),
 ];
+
+/** Descripción de los recursos CRUD para generar la documentación OpenAPI (e4.2). */
+export interface RecursoDocumentado {
+  ruta: string;
+  alias: string[];
+  consulta: DefConsulta;
+  lectura: Rol[];
+  escritura: Rol[];
+  crearDto: z.ZodType;
+  actualizarDto: z.ZodType;
+}
+
+export function describirRecursos(): RecursoDocumentado[] {
+  return RECURSOS.map(({ ruta, alias, consulta, lectura, escritura, crearDto, actualizarDto }) => ({
+    ruta,
+    alias,
+    consulta,
+    lectura,
+    escritura,
+    crearDto,
+    actualizarDto,
+  }));
+}
 
 const POR_RUTA = new Map(
   RECURSOS.flatMap((r) => [r.ruta, ...r.alias].map((nombre): [string, Recurso] => [nombre, r])),
