@@ -43,6 +43,27 @@ services:
       timeout: 5s
       retries: 5
 
+  # Respaldo automatizado de PostgreSQL (RNF10): un volcado comprimido cada 24 h en ./respaldos
+  respaldo:
+    image: postgres:16-alpine
+    container_name: backend_respaldo
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["sh", "/scripts/respaldo_db.sh"]
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: ${DB_USER:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:-postgrespassword}
+      PGDATABASE: ${DB_NAME:-backend_db}
+      RESPALDO_INTERVALO_HORAS: ${RESPALDO_INTERVALO_HORAS:-24}
+      RESPALDO_RETENCION_DIAS: ${RESPALDO_RETENCION_DIAS:-7}
+    volumes:
+      - ./scripts/respaldo_db.sh:/scripts/respaldo_db.sh:ro
+      - ./respaldos:/respaldos
+
   redis:
     image: redis:7-alpine
     container_name: backend_redis
