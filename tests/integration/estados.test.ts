@@ -191,7 +191,7 @@ describe('Máquina de estados y notificaciones (e3.1)', () => {
         .patch(`/api/v1/entradaconsignaciones/${id}`)
         .set(conToken(admin))
         .send({ estado: 'Vendida_Total', observaciones: 'prueba' });
-      expect(r.status).toBe(200);
+      expect(r.status).toBe(400); // campo no permitido: se rechaza en lugar de ignorarlo
       expect(await estadoDe(id)).toBe('En_Anden');
     });
 

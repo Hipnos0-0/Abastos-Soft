@@ -547,6 +547,34 @@ function rutasDeAutenticacion(): Record<string, Objeto> {
         },
       },
     },
+    '/api/v1/auth/logout': {
+      post: proteger({
+        tags: ['autenticación'],
+        summary: 'Cerrar sesión (revoca el token)',
+        description:
+          'Revoca el token de acceso en una lista negra de Redis hasta que caduque; ' +
+          'si se envía el refreshToken, también queda revocado. Después, cualquier petición con ' +
+          'ese token responde 401.',
+        requestBody: cuerpoJson(
+          {
+            type: 'object',
+            additionalProperties: false,
+            properties: { refreshToken: { type: 'string' } },
+          },
+          false,
+        ),
+        responses: respuestas(
+          [
+            '200',
+            ok('Sesión cerrada.', {
+              type: 'object',
+              properties: { mensaje: { type: 'string', example: 'Sesión cerrada' } },
+            }),
+          ],
+          ['400', respuestaRef('Validacion')],
+        ),
+      }),
+    },
     '/api/v1/auth/me': {
       get: proteger({
         tags: ['autenticación'],

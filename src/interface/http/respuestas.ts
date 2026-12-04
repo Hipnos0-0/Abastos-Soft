@@ -9,6 +9,10 @@ export function enviarJson(res: ServerResponse, status: number, cuerpo: unknown)
 }
 
 export async function leerJson(req: IncomingMessage): Promise<unknown> {
+  // Si el cliente ya declara un cuerpo demasiado grande, se rechaza sin leerlo (413)
+  if (Number(req.headers['content-length'] ?? 0) > LIMITE_BYTES) {
+    throw new AppError(413, 'Cuerpo demasiado grande');
+  }
   const partes: Buffer[] = [];
   let total = 0;
   for await (const parte of req) {

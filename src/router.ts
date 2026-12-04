@@ -14,6 +14,7 @@ import * as operacionesRoutes from './interface/routes/operaciones.routes';
 import * as docsRoutes from './interface/routes/docs.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
+import { listaNegraTokens } from './infrastructure/security/ListaNegraTokens';
 
 async function obtenerVentasAsync(): Promise<{ cajas: number; arpias: number; total: number }> {
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -28,8 +29,26 @@ function calcularVentaBloqueante(): number {
   return total;
 }
 
+/** Cabeceras de seguridad OWASP para todas las respuestas. */
+function cabecerasSeguras(res: ServerResponse): void {
+  res.removeHeader('X-Powered-By');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+}
+
+/** Rechaza (401) un token de acceso que se revocó al cerrar sesión. */
+async function rechazarTokenRevocado(req: IncomingMessage): Promise<void> {
+  const cabecera = req.headers.authorization;
+  if (cabecera?.startsWith('Bearer ') && (await listaNegraTokens.estaRevocado(cabecera.slice(7)))) {
+    throw new AppError(401, 'Token revocado: inicia sesión de nuevo');
+  }
+}
+
 export async function router(req: IncomingMessage, res: ServerResponse): Promise<void> {
   logger(req, res);
+  cabecerasSeguras(res);
 
   const parsedUrl = new URL(req.url ?? '/', `http://${req.headers.host}`);
   const path = parsedUrl.pathname;
@@ -39,6 +58,9 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     // --- Documentación OpenAPI / Swagger UI (e4.2) ---
     if (path.startsWith('/api/docs') && docsRoutes.manejarDocs(req, res, path)) return;
 
+    // --- Seguridad: tokens revocados por logout (e5.1) ---
+    if (path.startsWith('/api/v1/')) await rechazarTokenRevocado(req);
+
     // --- API v1: salud y autenticación (e1.1) ---
     if (path === '/api/v1/health' && method === 'GET') return await sistemaRoutes.health(req, res);
     if (path === '/api/v1/auth/register' && method === 'POST')
@@ -46,6 +68,8 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     if (path === '/api/v1/auth/login' && method === 'POST') return await authRoutes.login(req, res);
     if (path === '/api/v1/auth/refresh-token' && method === 'POST')
       return await authRoutes.refreshToken(req, res);
+    if (path === '/api/v1/auth/logout' && method === 'POST')
+      return await authRoutes.logout(req, res);
     if (path === '/api/v1/auth/me' && method === 'GET') return await authRoutes.me(req, res);
     if (path === '/api/v1/usuarios' && method === 'GET')
       return await authRoutes.listarUsuarios(req, res);

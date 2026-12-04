@@ -10,7 +10,7 @@ export const paginacionDto = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(10),
 });
 
-export const productorDto = z.object({
+export const productorDto = z.strictObject({
   nombre: z.string().trim().min(2).max(120),
   rfc: z
     .string()
@@ -20,19 +20,19 @@ export const productorDto = z.object({
   telefono: z.string().trim().max(20).nullable().optional(),
 });
 
-export const productoAgricolaDto = z.object({
+export const productoAgricolaDto = z.strictObject({
   nombre: z.string().trim().min(2).max(120),
   categoria: z.enum(['fruta', 'verdura', 'cebolla', 'otro']),
   unidad: z.enum(['caja', 'arpia', 'kg']),
 });
 
-export const entradaDto = z.object({
+export const entradaDto = z.strictObject({
   productorId: idRef,
   fecha: z.iso.date().optional(),
   observaciones: z.string().trim().max(500).nullable().optional(),
 });
 
-export const tarimaLoteDto = z.object({
+export const tarimaLoteDto = z.strictObject({
   entradaId: idRef,
   productoId: idRef,
   productorId: idRef,
@@ -42,7 +42,7 @@ export const tarimaLoteDto = z.object({
   frescura: z.number().int().min(1).max(5).optional(),
 });
 
-const ventaBase = z.object({
+const ventaBase = z.strictObject({
   tarimaLoteId: idRef,
   cantidadCajas: z.number().int().positive(),
   precioUnitario: dinero,
@@ -62,7 +62,7 @@ export const ventaActualizarDto = ventaBase
   .pick({ tipoPago: true, clienteNombre: true, fecha: true })
   .partial();
 
-const liquidacionBase = z.object({
+const liquidacionBase = z.strictObject({
   productorId: idRef,
   entradaId: idRef,
   fecha: z.iso.date().optional(),

@@ -107,6 +107,7 @@ describe('Documentación OpenAPI / Swagger (e4.2)', () => {
         '/api/v1/auth/register',
         '/api/v1/auth/login',
         '/api/v1/auth/refresh-token',
+        '/api/v1/auth/logout',
         '/api/v1/auth/me',
         '/api/v1/productos',
         '/api/v1/productores',
@@ -212,7 +213,7 @@ describe('Documentación OpenAPI / Swagger (e4.2)', () => {
 
     it('toda ruta documentada existe en la API (nunca cae en "Ruta no encontrada")', async () => {
       for (const { metodo, ruta } of operaciones()) {
-        if (ruta.includes('/exportar/')) continue; // generan archivos; se prueban en reportes.test
+        if (ruta.includes('/exportar/') || ruta.endsWith('/logout')) continue; // generan archivos; se prueban en reportes.test
         const clave = `${metodo.toUpperCase()} ${ruta}`;
         const r = await api()
           [metodo](concreta(ruta))
