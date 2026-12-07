@@ -63,6 +63,8 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
 
     // --- API v1: salud y autenticación (e1.1) ---
     if (path === '/api/v1/health' && method === 'GET') return await sistemaRoutes.health(req, res);
+    if (path === '/api/v1/metricas' && method === 'GET')
+      return await sistemaRoutes.metricas(req, res);
     if (path === '/api/v1/auth/register' && method === 'POST')
       return await authRoutes.registrar(req, res);
     if (path === '/api/v1/auth/login' && method === 'POST') return await authRoutes.login(req, res);

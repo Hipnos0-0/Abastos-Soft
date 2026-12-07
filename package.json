@@ -12,7 +12,7 @@
     "format": "prettier --write \"src/**/*.ts\"",
     "prepare": "husky",
     "crear-admin": "tsx --env-file=.env src/scripts/crearAdmin.ts",
-    "smoke": "node scripts/smoke_test.js --deliverable=e5.1",
+    "smoke": "node scripts/smoke_test.js --deliverable=e5.2",
     "sembrar": "tsx --env-file=.env src/scripts/sembrarDatos.ts",
     "test": "jest --runInBand",
     "test:coverage": "jest --runInBand --coverage"

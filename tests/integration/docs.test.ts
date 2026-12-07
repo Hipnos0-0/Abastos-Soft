@@ -108,6 +108,7 @@ describe('Documentación OpenAPI / Swagger (e4.2)', () => {
         '/api/v1/auth/login',
         '/api/v1/auth/refresh-token',
         '/api/v1/auth/logout',
+        '/api/v1/metricas',
         '/api/v1/auth/me',
         '/api/v1/productos',
         '/api/v1/productores',

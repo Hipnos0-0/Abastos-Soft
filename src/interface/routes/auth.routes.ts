@@ -44,6 +44,8 @@ export async function refreshToken(req: IncomingMessage, res: ServerResponse): P
     throw new AppError(401, 'Refresh token revocado');
   }
   const sesion = await authService.refrescar(token);
+  // Rotación: cada refresh token sirve una sola vez; el anterior queda revocado.
+  await listaNegraTokens.revocar(token);
   enviarJson(res, 200, { tokenType: 'Bearer', expiresIn: env.jwt.expiresIn, ...sesion });
 }
 

@@ -49,6 +49,7 @@ export class TypeOrmClient {
       entities: ESQUEMAS,
       synchronize: sincronizar,
       logging: false,
+      extra: { max: env.db.poolMax },
     });
   }
 }

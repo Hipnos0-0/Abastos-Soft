@@ -503,6 +503,53 @@ function rutasDeAutenticacion(): Record<string, Objeto> {
         responses: { '200': ok('Estado del servicio.', ref('EstadoSalud')) },
       },
     },
+    '/api/v1/metricas': {
+      get: proteger({
+        tags: ['sistema'],
+        summary: 'Métricas del pool de PostgreSQL y de la caché',
+        description: `Conexiones activas frente al máximo de PostgreSQL, estado del pool del proceso y aciertos de la caché Redis (Cache Hit Ratio). Lo usa la prueba de pico de k6. ${roles(['administrador_bodega'])}`,
+        responses: respuestas([
+          '200',
+          ok('Métricas.', {
+            type: 'object',
+            properties: {
+              proceso: { type: 'integer', description: 'PID del worker que respondió.' },
+              uptime: { type: 'integer' },
+              postgres: {
+                type: 'object',
+                properties: {
+                  conexionesActivas: { type: 'integer' },
+                  conexionesMaximas: { type: 'integer' },
+                  usoPorcentaje: { type: 'number' },
+                  pool: {
+                    type: 'object',
+                    properties: {
+                      total: { type: 'integer' },
+                      ociosas: { type: 'integer' },
+                      esperando: { type: 'integer' },
+                      maximo: { type: 'integer' },
+                    },
+                  },
+                },
+              },
+              cache: {
+                type: 'object',
+                properties: {
+                  hits: { type: 'integer' },
+                  misses: { type: 'integer' },
+                  total: { type: 'integer' },
+                  hitRatio: {
+                    type: 'number',
+                    nullable: true,
+                    description: 'Aciertos / consultas (0 a 1).',
+                  },
+                },
+              },
+            },
+          }),
+        ]),
+      }),
+    },
     '/api/v1/auth/register': {
       post: {
         tags: ['autenticación'],

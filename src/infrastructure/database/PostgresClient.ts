@@ -9,7 +9,7 @@ export class PostgresClient {
 
   static obtener(): Pool {
     if (!PostgresClient.instancia) {
-      PostgresClient.instancia = new Pool({ ...env.db, max: 10 });
+      PostgresClient.instancia = new Pool({ ...env.db, max: env.db.poolMax });
     }
     return PostgresClient.instancia;
   }

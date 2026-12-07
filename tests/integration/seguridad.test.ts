@@ -272,6 +272,18 @@ describe('Auditoría ofensiva (e5.1)', () => {
       expect((despues.body as { error: string }).error).toMatch(/revocado/i);
     });
 
+    it('rota el refresh token: el anterior ya no sirve tras usarse', async () => {
+      const s = await sesionNueva();
+      const primero = await api()
+        .post('/api/v1/auth/refresh-token')
+        .send({ refreshToken: s.refreshToken });
+      expect(primero.status).toBe(200);
+      const reuso = await api()
+        .post('/api/v1/auth/refresh-token')
+        .send({ refreshToken: s.refreshToken });
+      expect(reuso.status).toBe(401);
+    });
+
     it('el logout con refreshToken también revoca la renovación de sesión', async () => {
       const s = await sesionNueva();
       await api()

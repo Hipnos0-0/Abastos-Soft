@@ -39,6 +39,15 @@ export const env = {
     user: process.env.DB_USER ?? 'postgres',
     password: process.env.DB_PASSWORD ?? 'postgrespassword',
     database: process.env.DB_NAME ?? 'backend_db',
+    /**
+     * Conexiones máximas por pool y por proceso. Cada worker del cluster abre dos pools (pg y
+     * TypeORM), así que por defecto se reparten ~80 conexiones entre todos para no pasar del
+     * límite de 100 de PostgreSQL aunque haya muchos núcleos.
+     */
+    poolMax: entero(
+      'DB_POOL_MAX',
+      Math.max(2, Math.min(10, Math.floor(80 / (os.cpus().length * 2)))),
+    ),
   },
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   /** Comisión que cobra la bodega por defecto (%). Cada liquidación puede indicar otra. */
