@@ -15,6 +15,7 @@ import * as docsRoutes from './interface/routes/docs.routes';
 import { AppError } from './application/errors';
 import { logger } from './middlewares/logger';
 import { listaNegraTokens } from './infrastructure/security/ListaNegraTokens';
+import * as examenRoutes from './routes/examen.routes';
 
 async function obtenerVentasAsync(): Promise<{ cajas: number; arpias: number; total: number }> {
   await new Promise((resolve) => setTimeout(resolve, 2000));
@@ -75,6 +76,10 @@ export async function router(req: IncomingMessage, res: ServerResponse): Promise
     if (path === '/api/v1/auth/me' && method === 'GET') return await authRoutes.me(req, res);
     if (path === '/api/v1/usuarios' && method === 'GET')
       return await authRoutes.listarUsuarios(req, res);
+    if (path === '/api/v1/examen-20034474/diagnostico' && method === 'GET')
+      return await examenRoutes.diagnostico(req, res);
+    if (path === '/api/v1/examen-20034474/validar-nota' && method === 'POST')
+      return await examenRoutes.validarNota(req, res);
 
     // --- API v1: máquina de estados y notificaciones (e3.1) ---
     if (
